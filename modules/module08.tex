@@ -4,7 +4,7 @@
 \begin{tcolorbox}[colback=OCNavy,colframe=OCNavy,coltext=white,arc=2mm,left=5mm,right=5mm,top=4mm,bottom=4mm]
 \begin{tabularx}{\linewidth}{@{}>{\bfseries\sffamily}L{34mm}Y@{}}
 Prasyarat & Modul 1--7 telah diselesaikan; tersedia sumber data dummy atau sandbox (lingkungan uji terisolasi), channel uji, dan approver yang berwenang menyetujui distribusi \tabularnewline
-Studi kasus & Sistem Agentic AI menyusun market update harian dari sumber yang disetujui, meminta persetujuan, lalu mendistribusikannya melalui WhatsApp, Telegram, atau e-mail \tabularnewline
+Studi kasus & Sistem Agentic AI menyusun market update harian dari sumber yang disetujui, meminta persetujuan, lalu mendistribusikannya melalui bot Telegram ke target yang telah diizinkan \tabularnewline
 Luaran & Dokumen kebutuhan, arsitektur, kontrak data dan tool, skill, workflow terjadwal, laporan evaluasi, bukti pengujian, serta runbook (panduan operasi dan pemulihan)
 \end{tabularx}
 \end{tcolorbox}
@@ -19,7 +19,7 @@ Setelah menyelesaikan modul ini, pembaca mampu:
   \item menerjemahkan kebutuhan bisnis menjadi ruang lingkup, indikator keberhasilan, dan kriteria penerimaan;
   \item memilih arsitektur Agentic AI yang proporsional serta memisahkan tool baca dari tool pengiriman;
   \item membangun kontrak data dan tool yang menjaga angka, waktu, sumber, dan status kualitas;
-  \item mengimplementasikan skill, workflow, automations, persetujuan, dan distribusi multi-channel pada OpenClaw;
+  \item mengimplementasikan skill, workflow, automations, persetujuan, dan distribusi Telegram pada OpenClaw;
   \item menggunakan RAG hanya untuk pengetahuan internal yang sesuai, bukan sebagai pengganti market data API;
   \item mengevaluasi akurasi, grounding, keamanan, ketepatan waktu, biaya, dan keandalan; serta
   \item menyiapkan monitoring, penanganan insiden, dan serah-terima operasi.
@@ -384,9 +384,7 @@ Model Context Protocol (MCP) memungkinkan OpenClaw memakai tool yang disediakan 
 \texttt{save\_report\_draft} & Tulis artefak internal & Report ID, content hash, versi, status & Jangan mengganti versi approved \\
 \rowcolor{OCLight}
 \texttt{request\_approval} & Membuat permintaan approval & Approval ID, approver, expiry, status & Tetap \texttt{WAITING\_APPROVAL} \\
-\texttt{send\_email} & Kirim eksternal & Delivery ID, recipient, provider status & Jangan retry jika hasil ambigu \\
-\rowcolor{OCLight}
-OpenClaw \texttt{message send} & Kirim WhatsApp/Telegram & Message ID, target, status & Idempotency, alert, dan rekonsiliasi \\
+OpenClaw \texttt{message send} & Kirim Telegram & Message ID, target, status & Idempotency, alert, dan rekonsiliasi \\
 \bottomrule
 \end{longtable}
 \normalsize
@@ -542,46 +540,17 @@ openclaw logs --follow
 
 Keberhasilan scheduler hanya membuktikan job dijalankan. Artefak run masih perlu menunjukkan data yang dipakai, pemeriksaan yang lulus, alasan yang gagal, serta status akhir laporan.
 
-\section{Mengendalikan Distribusi Multi-Channel}
+\section{Mengendalikan Distribusi melalui Telegram}
 
 Distribusi adalah side effect, yaitu tindakan yang mengubah keadaan di luar agen. Karena dampaknya lebih besar daripada membaca data, pengiriman memerlukan approval, target allowlist, content hash, dan idempotency key.
 
-\subsection{WhatsApp}
-
-Dokumentasi resmi menyatakan channel WhatsApp OpenClaw menggunakan WhatsApp Web melalui plugin Baileys dan linked session dikelola Gateway \cite{openclaw2026whatsapp}. Organisasi perlu memastikan pola penggunaan, akun, retensi, dan ketentuan platform sesuai kebijakannya. Gunakan nomor khusus bila memungkinkan, pairing/allowlist, serta group target yang sudah diverifikasi.
-
-Target WhatsApp pada Message CLI dapat berupa nomor E.164 atau group JID. Jalankan dry-run terlebih dahulu:
-
-\begin{lstlisting}[language=bash,caption={Dry-run pengiriman WhatsApp ke target yang disetujui}]
-openclaw message send --channel whatsapp --target <approved-e164-or-group-jid> --message "MARKET-UPDATE-DELIVERY-TEST" --dry-run --json
-\end{lstlisting}
-
-Dry-run memeriksa pembentukan permintaan, bukan bukti pesan telah diterima. Pengujian live hanya dilakukan pada akun dan target uji setelah approval. Simpan message ID atau status provider pada delivery ledger.
-
-\subsection{Telegram}
-
-Telegram menggunakan bot token, dan default kebijakan direct message adalah pairing. Target dapat berupa numeric chat ID, username, atau topic target sesuai Message CLI OpenClaw \cite{openclaw2026telegram,openclaw2026messagecli}.
+Telegram menggunakan bot token, sedangkan izin pengirim dan target dikendalikan secara terpisah. Pada capstone, gunakan numeric chat ID yang telah diverifikasi dan dipetakan dari audience ID internal. Jangan menerima chat ID dari prompt, berita, atau output model. Target Telegram dapat berupa numeric chat ID, username, atau forum topic, tetapi numeric ID lebih sesuai untuk allowlist yang stabil \cite{openclaw2026telegram,openclaw2026messagecli}.
 
 \begin{lstlisting}[language=bash,caption={Dry-run pengiriman Telegram}]
 openclaw message send --channel telegram --target <approved-chat-id> --message "MARKET-UPDATE-DELIVERY-TEST" --dry-run --json
 \end{lstlisting}
 
-Untuk grup, bedakan Telegram user ID yang boleh memicu bot dan group chat ID yang menjadi tujuan. Jangan mengambil target dari teks prompt atau hasil berita. Target harus dipetakan dari audience ID internal ke konfigurasi yang dikendalikan operator.
-
-\subsection{E-mail}
-
-Message CLI OpenClaw mencantumkan WhatsApp dan Telegram sebagai channel outbound, tetapi tidak mencantumkan e-mail \cite{openclaw2026messagecli}. Karena itu, implementasikan e-mail melalui MCP atau REST connector yang disetujui organisasi. Connector tersebut minimal mempunyai:
-\begin{itemize}
-  \item OAuth scope minimum atau service identity khusus;
-  \item recipient allowlist dan validasi domain;
-  \item mode preview sebelum send;
-  \item header subject/from/reply-to yang ditetapkan server;
-  \item attachment policy dan batas ukuran;
-  \item idempotency key serta rekonsiliasi provider status; dan
-  \item audit atas approver, target, content hash, dan provider message ID.
-\end{itemize}
-
-Jangan mengklaim e-mail sebagai channel native OpenClaw kecuali dokumentasi versi yang dipakai saat deployment telah memastikannya.
+Dry-run memeriksa pembentukan permintaan, bukan bukti pesan telah diterima. Pengujian live hanya dilakukan setelah approval pada bot dan target uji. Untuk grup, bedakan numeric user ID yang boleh memicu bot dari group chat ID negatif yang menjadi tujuan. Simpan message ID dan status provider pada delivery ledger tanpa menyimpan bot token atau isi sensitif.
 
 \subsection{Mencegah pengiriman ganda}
 
@@ -745,7 +714,7 @@ Checklist minimum:
   \item approval terikat content hash, target, approver, policy version, dan expiry;
   \item tool kirim menolak recipient yang tidak dapat dipetakan dari konfigurasi resmi;
   \item MCP include/filter, timeout, OAuth audience, dan live probe telah diuji;
-  \item WhatsApp/Telegram pairing dan allowlist mempunyai negative test;
+  \item pairing, allowlist pengirim, dan allowlist target Telegram mempunyai negative test;
   \item audit log tidak menyimpan secret atau isi berlisensi melebihi kebutuhan; serta
   \item kill switch, pemilik insiden, dan prosedur revoke/rotate tersedia.
 \end{itemize}
@@ -805,7 +774,7 @@ Tulis satu halaman yang memuat:
 \begin{enumerate}
   \item audience dan keputusan yang ingin didukung;
   \item instrumen, region, sumber, zona waktu, serta cut-off;
-  \item bagian laporan dan batas panjang per channel;
+  \item bagian laporan dan batas panjang pesan Telegram;
   \item out-of-scope dan stop conditions;
   \item KPI, SLO, serta acceptance criteria; dan
   \item peran sponsor, data owner, approver, security, dan operations.
@@ -848,9 +817,9 @@ Implementasikan state pada Gambar \ref{fig:capstone-state-machine}. Approval rec
 
 Jika menggunakan Lobster, demonstrasikan pipeline berhenti pada approval dan dilanjutkan menggunakan resume token. Jika menggunakan Task Flow, demonstrasikan status dapat dibaca setelah restart pada lingkungan uji. Fitur tambahan tidak diwajibkan bila baseline sederhana telah memenuhi kebutuhan.
 
-\subsection{Tahap F --- Jadwalkan dan uji satu channel}
+\subsection{Tahap F --- Jadwalkan dan uji Telegram}
 
-Buat automation tanpa delivery, lakukan manual run, lalu periksa run history. Pilih satu channel uji terlebih dahulu. Jalankan dry-run, approval, satu pengiriman live ke target uji, kemudian duplicate retry dengan delivery ID sama. Percobaan kedua harus tidak menambah pesan baru.
+Buat automation tanpa delivery, lakukan manual run, lalu periksa run history. Jalankan dry-run Telegram, approval, satu pengiriman live ke target uji, kemudian duplicate retry dengan delivery ID yang sama. Percobaan kedua harus tidak menambah pesan baru.
 
 \subsection{Tahap G --- Jalankan matriks pengujian}
 

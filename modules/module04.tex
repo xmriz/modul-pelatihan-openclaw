@@ -3,12 +3,12 @@
 
 \begin{tcolorbox}[colback=OCNavy,colframe=OCNavy,coltext=white,arc=2mm,left=5mm,right=5mm,top=4mm,bottom=4mm]
 \begin{tabularx}{\linewidth}{@{}>{\bfseries\sffamily}L{34mm}Y@{}}
-Prasyarat & Komputer dengan hak instalasi, terminal, koneksi internet, akun penyedia model, serta ponsel dan nomor WhatsApp untuk pengujian \\
-Luaran & Satu instalasi OpenClaw yang tervalidasi, Gateway lokal yang sehat, model yang dapat merespons, workspace yang dikenali, dan kanal WhatsApp dengan akses terbatas
+Prasyarat & Komputer dengan hak instalasi, terminal, koneksi internet, akun penyedia model, serta akun Telegram untuk membuat dan menguji bot \\
+Luaran & Satu instalasi OpenClaw yang tervalidasi, Gateway lokal yang sehat, model yang dapat merespons, workspace yang dikenali, dan bot Telegram dengan akses terbatas
 \end{tabularx}
 \end{tcolorbox}
 
-Modul 3 menjelaskan kontrol yang harus melindungi sistem Agentic AI. Modul ini menerapkan prinsip tersebut saat menyiapkan OpenClaw. Urutannya sengaja dibuat berlapis: tentukan lokasi Gateway, pasang perangkat lunak, verifikasi konfigurasi, hubungkan model, uji respons, lalu tambahkan WhatsApp. Dengan urutan ini, kegagalan pada satu lapisan tidak keliru dianggap sebagai kegagalan seluruh sistem.
+Modul 3 menjelaskan kontrol yang harus melindungi sistem Agentic AI. Modul ini menerapkan prinsip tersebut saat menyiapkan OpenClaw. Urutannya sengaja dibuat berlapis: tentukan lokasi Gateway, pasang perangkat lunak, verifikasi konfigurasi, hubungkan model, uji respons, lalu tambahkan Telegram. Dengan urutan ini, kegagalan pada satu lapisan tidak keliru dianggap sebagai kegagalan seluruh sistem.
 
 \textbf{Command-Line Interface} (CLI) adalah antarmuka untuk menjalankan perintah melalui terminal. Perintah dalam modul mengacu pada dokumentasi resmi OpenClaw. Karena persyaratan versi, nama model, dan perilaku plugin dapat berubah, cocokkan kembali dengan dokumentasi versi yang akan dipasang dan catat versinya dalam \textbf{change record} (catatan perubahan teknis yang memuat apa, mengapa, oleh siapa, dan bagaimana perubahan diverifikasi). Semua nomor, kode, serta nilai kredensial di modul ini adalah contoh. Jangan memasukkan API key, token, QR aktif, atau direktori autentikasi ke dokumen, tangkapan layar, percakapan, maupun repository.
 
@@ -19,7 +19,7 @@ Setelah menyelesaikan modul ini, pembaca mampu:
   \item memilih jalur instalasi yang konsisten dengan sistem operasi dan model operasi organisasi;
   \item memasang OpenClaw dan membedakan keberhasilan instalasi CLI, Gateway, serta inferensi model;
   \item mengonfigurasi model dan memvalidasi konfigurasi tanpa memaparkan kredensial;
-  \item menghubungkan WhatsApp serta membedakan linking akun dari persetujuan pengirim; dan
+  \item menghubungkan bot Telegram serta membedakan autentikasi bot dari persetujuan pengirim; dan
   \item menjalankan pemeriksaan keamanan dan diagnosis dasar sebelum instalasi digunakan pada Modul 5.
 \end{enumerate}
 \end{learningbox}
@@ -37,7 +37,7 @@ Ketika pesan diterima, \textbf{Agent Runtime} menjalankan agent loop: menyusun k
   arr/.style={-{Latex[length=2.4mm]},thick,draw=OCMuted},
   support/.style={draw=OCBlue,rounded corners=2mm,fill=OCSky,minimum height=11mm,minimum width=31mm,align=center,font=\small\sffamily}
 ]
-\node[box,fill=OCSky] (channel) {Channel/Client\\WhatsApp atau UI};
+\node[box,fill=OCSky] (channel) {Channel/Client\\Telegram atau UI};
 \node[box,right=6mm of channel] (gateway) {Gateway\\routing dan policy};
 \node[box,right=6mm of gateway] (runtime) {Agent Runtime\\context dan loop};
 \node[box,right=6mm of runtime] (model) {Model\\penyedia LLM};
@@ -62,10 +62,10 @@ Istilah \textbf{workflow} dalam program pelatihan ini berarti urutan kerja multi
 
 \subsection{Alur satu pesan}
 
-Satu pesan WhatsApp tidak langsung ``masuk ke LLM''. Alurnya adalah:
+Satu pesan Telegram tidak langsung ``masuk ke LLM''. Alurnya adalah:
 
 \begin{enumerate}
-  \item \textbf{Channel menerima pesan.} Adapter WhatsApp mengubah event platform menjadi input yang dapat diproses Gateway.
+  \item \textbf{Channel menerima pesan.} Adapter Telegram mengubah event platform menjadi input yang dapat diproses Gateway.
   \item \textbf{Gateway memeriksa akses dan routing.} Identitas pengirim, akun channel, policy, dan sesi yang sesuai ditentukan sebelum runtime dijalankan.
   \item \textbf{Runtime menyusun konteks.} Instruksi agen, riwayat sesi yang relevan, Skills, serta Memory yang diperlukan disusun untuk model.
   \item \textbf{Model menghasilkan keputusan berikutnya.} Hasilnya dapat berupa jawaban langsung atau permintaan menggunakan tool. Permintaan tool masih harus lolos policy.
@@ -73,7 +73,7 @@ Satu pesan WhatsApp tidak langsung ``masuk ke LLM''. Alurnya adalah:
   \item \textbf{Respons dikirim dan status disimpan.} Gateway mengembalikan output melalui channel dan menyimpan state yang memang harus dipertahankan.
 \end{enumerate}
 
-Pemisahan tersebut penting untuk diagnosis. Jika WhatsApp terhubung tetapi tidak ada jawaban, penyebabnya dapat berada pada policy pengirim, routing sesi, autentikasi model, model yang tidak tersedia, atau error runtime. Mengulangi login QR tidak akan memperbaiki kredensial model yang salah.
+Pemisahan tersebut penting untuk diagnosis. Jika bot Telegram terhubung tetapi tidak ada jawaban, penyebabnya dapat berada pada policy pengirim, routing sesi, autentikasi model, model yang tidak tersedia, atau error runtime. Mengganti bot token tidak akan memperbaiki kredensial model yang salah.
 
 \subsection{Tanggung jawab setiap komponen}
 
@@ -105,7 +105,7 @@ Skills & Memberi instruksi tentang kapan dan bagaimana suatu kemampuan digunakan
 Memory & Menyimpan informasi terkurasi dalam file Markdown untuk kontinuitas & Bukan database pengetahuan skala besar dan bukan mekanisme kontrol akses \\
 Tools & Membaca data atau melakukan aksi di sistem eksternal sesuai izin & Tidak boleh memperoleh akses lebih luas hanya karena model memintanya \\
 \rowcolor{OCLight}
-Channels & Menghubungkan Gateway dengan permukaan pesan seperti WhatsApp & Tidak otomatis mengizinkan semua pengirim; kebijakan penerimaan pesan tetap diperlukan \\
+Channels & Menghubungkan Gateway dengan permukaan pesan seperti Telegram & Tidak otomatis mengizinkan semua pengirim; kebijakan penerimaan pesan tetap diperlukan \\
 \bottomrule
 \end{longtable}
 \endgroup
@@ -169,7 +169,7 @@ Metode instalasi & Installer resmi, Windows Hub, package manager, atau image/con
 Gateway & Mode local/remote, alamat antarmuka jaringan (bind address), port, dan mekanisme service tanpa menyalin token \\
 Model & Penyedia, model ID, metode autentikasi, dan pemilik biaya; jangan mencatat nilai secret \\
 \rowcolor{OCLight}
-WhatsApp & Dedicated/personal, nomor tersamarkan, pemilik akun, dan policy akses \\
+Telegram & Username bot, pemilik bot, sumber penyimpanan token, dan policy akses tanpa mencatat nilai token \\
 Kriteria penerimaan & Hasil CLI, Gateway, model, channel, dan security audit \\
 \bottomrule
 \end{tabularx}
@@ -178,12 +178,12 @@ Kriteria penerimaan & Hasil CLI, Gateway, model, channel, dan security audit \\
 Sebelum memulai, pastikan pula:
 
 \begin{itemize}[label=$\square$]
-  \item koneksi keluar ke layanan model dan WhatsApp Web sesuai kebijakan proxy organisasi;
+  \item koneksi keluar ke layanan model dan Telegram Bot API sesuai kebijakan proxy organisasi;
   \item akun penyedia model mempunyai batas biaya dan penggunaan yang disetujui;
-  \item nomor WhatsApp terpisah tersedia bila memungkinkan;
+  \item bot Telegram khusus pengujian tersedia dan pemilik operasionalnya telah ditetapkan;
   \item data uji tidak mengandung data pribadi, rahasia, atau dokumen produksi;
   \item tersedia lokasi backup yang dilindungi untuk konfigurasi dan state; serta
-  \item bukti pengujian dapat disanitasi tanpa menyimpan token, QR, nomor lengkap, atau path sensitif.
+  \item bukti pengujian dapat disanitasi tanpa menyimpan bot token, pairing code, user/chat ID lengkap, atau path sensitif.
 \end{itemize}
 
 \section{Memasang dan Memverifikasi CLI}
@@ -319,7 +319,7 @@ Setelah status model sehat, buka Control UI dengan \texttt{openclaw dashboard} d
   \item Periksa log untuk error, model ID, dan run identifier; jangan salin payload yang mengandung data sensitif.
 \end{enumerate}
 
-Jika butir pertama gagal, berhenti dan perbaiki lapisan model sebelum menambahkan WhatsApp. Dengan demikian, error channel tidak bercampur dengan error provider.
+Jika butir pertama gagal, berhenti dan perbaiki lapisan model sebelum menambahkan Telegram. Dengan demikian, error channel tidak bercampur dengan error provider.
 
 \section{Memahami Workspace, Konfigurasi, Skills, dan Memory}
 
@@ -383,90 +383,93 @@ Gateway memantau file konfigurasi. Pada mode reload \texttt{hybrid} bawaan, peru
 \texttt{openclaw doctor --fix} dapat menulis perubahan perbaikan. Jalankan \texttt{doctor --lint} terlebih dahulu, baca temuan, backup konfigurasi, lalu gunakan \texttt{--fix} hanya jika perubahan yang diusulkan dipahami dan disetujui. Jangan menggunakan perbaikan otomatis sebagai pengganti analisis akar masalah.
 \end{warningbox}
 
-\section{Menghubungkan WhatsApp secara Terkendali}
+\section{Menghubungkan Telegram secara Terkendali}
 
-Integrasi WhatsApp resmi OpenClaw menggunakan WhatsApp Web melalui Baileys. Gateway memiliki \textbf{linked session} (state autentikasi akun yang telah dihubungkan) dan \textbf{reconnect loop} (mekanisme mencoba menyambungkan kembali koneksi yang terputus) untuk akun tersebut \cite{openclaw2026whatsapp}. Untuk penggunaan organisasi, nomor khusus lebih disarankan karena identitas, allowlist, routing, dan kepemilikannya lebih jelas. Nomor pribadi/self-chat didukung, tetapi meningkatkan risiko tercampurnya percakapan pribadi dan operasional.
+Integrasi Telegram OpenClaw menggunakan bot yang dibuat melalui \texttt{@BotFather}. Bot berkomunikasi dengan Telegram Bot API; OpenClaw menjalankannya di dalam proses Gateway menggunakan \emph{long polling} secara bawaan, sedangkan webhook bersifat opsional \cite{openclaw2026telegram}. Telegram tidak menggunakan QR linking dan tidak menggunakan \texttt{openclaw channels login telegram}. Bot token dikonfigurasi terlebih dahulu, kemudian Gateway dijalankan.
 
-\subsection{Dua proses yang sering tertukar}
+\subsection{Dua jenis akses yang harus dibedakan}
 
 \begin{table}[H]
 \centering
-\caption{Perbedaan linking akun dan pairing pengirim}
-\label{tab:whatsapp-linking-pairing}
+\caption{Perbedaan autentikasi bot dan persetujuan pengirim Telegram}
+\label{tab:telegram-token-pairing}
 \begin{tabularx}{\linewidth}{@{}L{34mm}L{48mm}Y@{}}
 \toprule
 \rowcolor{OCNavy}
-\color{white}\textbf{Proses} & \color{white}\textbf{Tujuan} & \color{white}\textbf{Bukti keberhasilan} \\
+\color{white}\textbf{Mekanisme} & \color{white}\textbf{Tujuan} & \color{white}\textbf{Bukti keberhasilan} \\
 \midrule
-QR linking & Menghubungkan akun WhatsApp sebagai perangkat yang dikelola Gateway & Channel mempunyai linked session dan probe koneksi sehat \\
+Bot token & Mengautentikasi bot kepada Telegram Bot API & Probe mengenali identitas bot dan tidak menghasilkan error autentikasi \\
 \rowcolor{OCLight}
-DM pairing & Mengizinkan pengirim Direct Message yang belum berada dalam allowlist & Permintaan pengirim disetujui dan pesan berikutnya diterima policy \\
+DM pairing/allowlist & Menentukan akun Telegram mana yang boleh mengirim Direct Message kepada sistem & Pengirim yang disetujui dapat berinteraksi; pengirim lain ditolak atau menunggu pairing \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Memindai QR tidak otomatis mengizinkan semua orang mengirim pesan kepada agen. Sebaliknya, menyetujui pairing DM tidak membuat akun WhatsApp terhubung jika QR linking belum berhasil. Dokumentasi resmi menyatakan kedua approval tersebut terpisah \cite{openclaw2026whatsapp}.
+Bot token bukan bukti bahwa seorang pengirim boleh menggunakan sistem. Sebaliknya, persetujuan pairing tidak dapat membuat bot tersambung jika token salah atau telah dicabut. Pemisahan ini membantu diagnosis sekaligus mencegah token dianggap sebagai satu-satunya kontrol akses.
 
-\subsection{Memasang plugin}
+\subsection{Membuat bot dan mendaftarkan channel}
 
-\texttt{openclaw onboard}, \texttt{channels add}, atau \texttt{channels login} akan menawarkan pemasangan plugin saat WhatsApp pertama kali dipilih. Jika perlu memasangnya secara manual, gunakan perintah resmi:
+Di aplikasi Telegram, pastikan percakapan benar-benar dengan \texttt{@BotFather}, jalankan \texttt{/newbot}, lalu ikuti petunjuk penamaan bot. Token yang dihasilkan adalah secret: jangan memasukkannya ke modul, source code, screenshot, tiket, atau shell history yang dibagikan. Tetapkan pemilik bot dan prosedur revoke/rotate sebelum melanjutkan.
 
-\begin{lstlisting}[language={},caption={Pemasangan manual plugin WhatsApp}]
-openclaw plugins install clawhub:@openclaw/whatsapp
+Pada host Gateway, jalankan wizard channel. Wizard meminta data yang dibutuhkan dan dapat memasang komponen channel yang belum tersedia:
+
+\begin{lstlisting}[language={},caption={Mendaftarkan bot Telegram pada OpenClaw}]
+openclaw channels add --channel telegram
+openclaw config validate
+openclaw channels status --channel telegram --probe
 \end{lstlisting}
 
-Instal plugin dari sumber yang disetujui dan catat versinya. Jangan memasang plugin tambahan hanya untuk ``mencoba'', karena setiap plugin menambah ketergantungan perangkat lunak dan memperluas permukaan serangan.
+Dokumentasi juga menyediakan opsi noninteraktif \texttt{--token}, tetapi memasukkan token langsung pada baris perintah dapat meninggalkannya di shell history atau rekaman proses. Gunakan mekanisme secret yang disetujui organisasi, misalnya SecretRef atau \texttt{tokenFile} yang dilindungi, bila tersedia dalam pola deployment. Jangan menuliskan token asli di contoh konfigurasi \cite{openclaw2026telegram}.
 
 \subsection{Menetapkan policy awal}
 
-\textbf{Allowlist} adalah daftar identitas yang secara eksplisit diperbolehkan. Nomor pada \texttt{allowFrom} menggunakan bentuk E.164, yaitu tanda \texttt{+}, kode negara, dan nomor tanpa format lokal. Contohnya \texttt{+6281234567890}, bukan \texttt{081234567890}.
+\textbf{Allowlist} adalah daftar identitas yang secara eksplisit diperbolehkan. Telegram menggunakan numeric user ID untuk identitas pengirim, bukan nomor telepon atau username. Pada pengujian pertama, gunakan DM pairing dan nonaktifkan seluruh pesan grup agar diagnosis hanya melibatkan satu jalur:
 
-Untuk pengujian pertama, aktifkan DM dengan pairing dan nonaktifkan seluruh pesan grup. Konfigurasi ini mempersempit ruang diagnosis:
-
-\begin{lstlisting}[language={},caption={Baseline WhatsApp untuk pengujian Direct Message}]
+\begin{lstlisting}[language={},caption={Baseline Telegram untuk pengujian Direct Message}]
 {
   channels: {
-    whatsapp: {
+    telegram: {
+      enabled: true,
       dmPolicy: "pairing",
-      allowFrom: ["+6281234567890"],
       groupPolicy: "disabled"
     }
   }
 }
 \end{lstlisting}
 
-Ganti nomor contoh dengan nomor penguji yang disetujui. \texttt{dmPolicy: "pairing"} membuat pengirim asing meminta persetujuan. \texttt{allowFrom} adalah daftar kontrol akses \emph{pengirim DM}; field ini bukan pembatas target outbound eksplisit. \texttt{groupPolicy: "disabled"} menolak seluruh inbound grup selama validasi awal \cite{openclaw2026whatsapp}.
-
-Setelah DM stabil dan organisasi memang membutuhkan grup, konfigurasi dapat diperluas menjadi dua lapis:
-
-\begin{itemize}
-  \item \texttt{groups} menentukan grup mana yang eligible; dan
-  \item \texttt{groupPolicy} bersama \texttt{groupAllowFrom} menentukan pengirim mana yang diizinkan di dalam grup eligible.
-\end{itemize}
-
-Membuka satu lapisan tidak otomatis membuka lapisan lain. Untuk setup awal, jangan menggunakan \textbf{wildcard} \texttt{"*"} (nilai yang mencocokkan semua identitas). Setelah mengedit file, jalankan \texttt{openclaw config validate} sebelum melanjutkan.
-
-\subsection{Melakukan QR linking pada host Gateway}
-
-Jalankan login dari lingkungan yang sama dengan Gateway:
-
-\begin{lstlisting}[language={},caption={Linking akun WhatsApp melalui QR}]
-openclaw channels login --channel whatsapp
-openclaw channels status --probe
-\end{lstlisting}
-
-\textbf{Probe} adalah pemeriksaan aktif terhadap koneksi atau fungsi. QR login bersifat sementara dan dapat kedaluwarsa. Jangan memasukkan QR hidup ke screenshot modul, tiket insiden, chat, atau repository karena QR tersebut adalah material autentikasi. Pada host \textbf{headless} (server tanpa layar lokal), siapkan jalur tampilan QR yang terlindungi sebelum memulai login.
+\texttt{dmPolicy: "pairing"} membuat pengirim baru meminta persetujuan, sedangkan \texttt{groupPolicy: "disabled"} menolak seluruh inbound grup. Setelah mengedit konfigurasi, jalankan \texttt{openclaw config validate} dan periksa kembali probe channel \cite{openclaw2026telegram}.
 
 \subsection{Menyetujui pengirim DM}
 
-Kirim satu DM dari nomor penguji yang belum diizinkan. Dalam mode pairing, pemilik dapat menyetujuinya melalui Control UI atau CLI:
+Kirim \texttt{/start} atau satu pesan uji melalui DM kepada bot. Pada host Gateway, lihat permintaan yang masih aktif lalu setujui kode yang benar:
 
-\begin{lstlisting}[language={},caption={Melihat dan menyetujui permintaan DM pairing}]
-openclaw pairing list whatsapp
-openclaw pairing approve whatsapp <CODE>
+\begin{lstlisting}[language={},caption={Melihat dan menyetujui permintaan DM Telegram}]
+openclaw pairing list telegram
+openclaw pairing approve telegram <CODE>
 \end{lstlisting}
 
-\texttt{<CODE>} adalah kode pairing yang benar-benar muncul, bukan teks yang diketik secara literal. Permintaan pairing dapat kedaluwarsa, sehingga approval harus dilakukan pada permintaan yang masih aktif \cite{openclaw2026whatsapp}.
+\texttt{<CODE>} adalah kode yang benar-benar muncul, bukan teks yang diketik secara literal. Kode pairing Telegram kedaluwarsa setelah satu jam. Jika belum ada command owner, persetujuan pairing pertama juga dapat menetapkan pengirim tersebut sebagai owner untuk perintah berprivilege; karena itu, periksa identitas numeric pengirim sebelum approval dan review \texttt{commands.ownerAllowFrom} sesudahnya \cite{openclaw2026telegram}.
+
+Untuk bot dengan satu operator, dokumentasi resmi lebih menyarankan mode allowlist dengan numeric user ID yang eksplisit daripada bergantung terus pada riwayat pairing. User ID dapat diperoleh tanpa bot pihak ketiga dengan mengirim DM lalu membaca \texttt{from.id} pada \texttt{openclaw logs --follow}. Setelah ID diverifikasi, baseline dapat diperketat:
+
+\begin{lstlisting}[language={},caption={Baseline Telegram untuk satu operator}]
+{
+  channels: {
+    telegram: {
+      enabled: true,
+      dmPolicy: "allowlist",
+      allowFrom: ["<YOUR_TELEGRAM_USER_ID>"],
+      groupPolicy: "disabled"
+    }
+  }
+}
+\end{lstlisting}
+
+Jangan menggunakan username sebagai pengganti numeric user ID pada allowlist baru. Jangan pula menggunakan wildcard \texttt{"*"} untuk bot internal, karena wildcard memperluas akses kepada semua identitas yang cocok.
+
+\subsection{Memahami akses grup tanpa mengaktifkannya}
+
+Baseline hands-on tetap menolak seluruh grup. Jika kebutuhan organisasi kelak mengharuskan grup, dua identitas harus dibedakan: numeric user ID menunjukkan orang yang boleh memicu bot, sedangkan group chat ID negatif seperti \texttt{-100...} menunjukkan grup tujuan. Group chat ID ditempatkan di \texttt{channels.telegram.groups}, bukan di \texttt{groupAllowFrom}. Gunakan \texttt{requireMention: true} agar pesan biasa tidak memicu sistem. Selain konfigurasi OpenClaw, Telegram Privacy Mode menentukan pesan grup apa yang dapat diterima bot \cite{openclaw2026telegram}.
 
 \subsection{Menguji positive dan negative path}
 
@@ -474,30 +477,32 @@ openclaw pairing approve whatsapp <CODE>
 
 \begin{table}[H]
 \centering
-\caption{Skenario penerimaan kanal WhatsApp}
-\label{tab:whatsapp-acceptance-tests}
+\caption{Skenario penerimaan channel Telegram}
+\label{tab:telegram-acceptance-tests}
 \begin{tabularx}{\linewidth}{@{}L{14mm}L{55mm}Y@{}}
 \toprule
 \rowcolor{OCNavy}
 \color{white}\textbf{ID} & \color{white}\textbf{Skenario} & \color{white}\textbf{Hasil yang diharapkan} \\
 \midrule
-WA-01 & DM dari nomor yang telah diizinkan & Pesan dirutekan ke agen dan memperoleh respons \\
+TG-01 & DM dari operator yang telah dipasangkan atau di-allowlist & Pesan dirutekan ke sistem dan memperoleh respons \\
 \rowcolor{OCLight}
-WA-02 & DM dari nomor yang belum diizinkan & Tidak memperoleh akses otomatis; permintaan tetap mengikuti pairing policy \\
-WA-03 & Pesan dari grup ketika \texttt{groupPolicy} disabled & Pesan tidak dirutekan ke sesi agen \\
+TG-02 & DM dari akun lain yang belum diizinkan & Tidak memperoleh akses otomatis; permintaan mengikuti pairing policy atau ditolak oleh allowlist \\
+TG-03 & Pesan dari grup ketika \texttt{groupPolicy} disabled & Pesan tidak dirutekan ke sesi sistem \\
 \rowcolor{OCLight}
-WA-04 & Gateway direstart lalu nomor sah mengirim ulang & Linked session pulih dan pesan sah dapat diproses \\
-WA-05 & Pemeriksaan log dan bukti & Tidak ada API key, QR, kode pairing aktif, nomor lengkap, atau isi pesan sensitif \\
+TG-04 & Gateway direstart lalu operator sah mengirim ulang & Bot kembali aktif dan pesan sah dapat diproses \\
+TG-05 & Pemeriksaan log dan bukti & Tidak ada API key, bot token, pairing code aktif, user/chat ID lengkap, atau isi pesan sensitif \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 Status channel harus diperiksa dengan:
 
-\begin{lstlisting}[language={},caption={Probe akhir kanal WhatsApp}]
-openclaw channels status --probe
+\begin{lstlisting}[language={},caption={Probe akhir channel Telegram}]
+openclaw channels status --channel telegram --probe
 openclaw gateway status --require-rpc
 \end{lstlisting}
+
+\textbf{Probe} adalah pemeriksaan aktif terhadap koneksi atau fungsi. Probe yang sehat membuktikan bahwa Gateway dapat memeriksa akun bot; probe tersebut belum membuktikan bahwa seluruh policy, model, dan skenario bisnis telah benar.
 
 \begin{warningbox}[Kepatuhan Tetap Diperlukan]
 Koneksi teknis yang berhasil bukan persetujuan pemrosesan data. Tetapkan pemberitahuan kepada pengguna, dasar pemrosesan, klasifikasi data, retensi, jam pengiriman, eskalasi manusia, dan kepatuhan terhadap ketentuan platform sebelum penggunaan operasional.
@@ -551,14 +556,14 @@ Jangan mengubah banyak konfigurasi sekaligus. Mulai dari lapisan paling bawah ya
   \item \textbf{Konfigurasi:} apakah \texttt{openclaw config validate} dan \texttt{doctor --lint} menjelaskan error schema atau state?
   \item \textbf{Gateway:} apakah service aktif dan \texttt{gateway status --require-rpc} berhasil?
   \item \textbf{Model:} apakah \texttt{models status --check} menemukan autentikasi serta runtime yang tersedia?
-  \item \textbf{Channel:} apakah plugin terpasang, QR linking hidup, dan \texttt{channels status --probe} sehat?
+  \item \textbf{Channel:} apakah bot token dapat di-resolve, akun bot terdeteksi, dan \texttt{channels status --channel telegram --probe} sehat?
   \item \textbf{Policy:} apakah pengirim, grup, syarat penyebutan agen, dan lingkup akun memang cocok dengan pesan uji?
 \end{enumerate}
 
 \begingroup
 \setlength{\tabcolsep}{3pt}
 \begin{longtable}{@{}L{34mm}L{45mm}L{61mm}@{}}
-\caption{Panduan diagnosis instalasi dan WhatsApp}\label{tab:install-troubleshooting}\\
+\caption{Panduan diagnosis instalasi dan Telegram}\label{tab:install-troubleshooting}\\
 \toprule
 \rowcolor{OCNavy}\color{white}\textbf{Gejala} & \color{white}\textbf{Kemungkinan utama} & \color{white}\textbf{Tindakan yang terarah} \\
 \midrule
@@ -575,21 +580,21 @@ Status service aktif tetapi RPC gagal & WebSocket/auth/read scope atau endpoint 
 Model tidak merespons & Kredensial, model ID, billing, rate limit, atau runtime provider bermasalah & Jalankan \texttt{models status --check}; perbarui autentikasi; verifikasi model; probe nyata hanya jika biaya disetujui \\
 Control UI tidak terbuka & Gateway mati, bind/port berbeda, atau browser mengarah ke host yang salah & Periksa status dan endpoint; pertahankan loopback pada setup lokal \\
 \rowcolor{OCLight}
-QR WhatsApp gagal & QR kedaluwarsa, host tidak dapat menjangkau WhatsApp Web, atau perintah dijalankan pada runtime lain & Buat sesi login baru pada host Gateway; periksa proxy; jangan membagikan QR melalui kanal publik \\
-WhatsApp terhubung tetapi DM tidak diproses & Pairing/allowlist atau account scope belum cocok & Periksa permintaan pairing, format E.164, dan policy akun; uji nomor sah dan asing secara terpisah \\
+Probe Telegram menghasilkan \texttt{401} & Bot token salah, telah dicabut, atau sumber secret tidak dapat di-resolve & Verifikasi sumber \texttt{botToken}/\texttt{tokenFile}; rotate token bila terpapar; jalankan probe ulang tanpa mencetak token \\
+Bot aktif tetapi DM tidak diproses & Pairing/allowlist atau account scope belum cocok & Jalankan \texttt{pairing list telegram}; periksa numeric user ID dan policy akun; uji operator sah dan akun lain secara terpisah \\
 \rowcolor{OCLight}
-Pesan grup tidak diproses & Grup disabled atau gagal pada salah satu dari dua lapis policy & Periksa \texttt{groups}, \texttt{groupPolicy}, \texttt{groupAllowFrom}, lalu mention gating secara berurutan \\
+Pesan grup tidak diproses & Grup disabled, chat/user ID tidak tepat, mention gating, atau Telegram Privacy Mode membatasi event & Periksa \texttt{groups}, \texttt{groupPolicy}, \texttt{groupAllowFrom}, \texttt{requireMention}, lalu pengaturan Privacy Mode secara berurutan \\
 Perubahan config tidak berlaku & Perubahan ditolak schema atau belum diterapkan oleh runtime yang diperiksa & Jalankan config validate; lihat log reload; pastikan file dan Gateway berasal dari home/runtime yang sama \\
 \bottomrule
 \end{longtable}
 \endgroup
 
-Jika perlu mengamati error sesaat, gunakan log secara terkontrol dan hentikan setelah bukti cukup. Sebelum membagikan log, hapus token, nomor telepon, isi pesan, path pribadi, URL bertanda tangan, dan data pelanggan.
+Jika perlu mengamati error sesaat, gunakan log secara terkontrol dan hentikan setelah bukti cukup. Sebelum membagikan log, hapus bot token, user/chat ID, username, isi pesan, path pribadi, URL bertanda tangan, dan data pelanggan.
 
 \section{Hands-on: Membangun Baseline OpenClaw}
 
 \begin{activitybox}[Skenario]
-Siapkan satu Gateway lokal dengan satu model yang disetujui dan satu akun WhatsApp. Hanya satu nomor penguji yang boleh memperoleh respons DM. Seluruh grup harus ditolak pada baseline awal. Jangan mengaktifkan tool berisiko atau menggunakan data produksi.
+Siapkan satu Gateway lokal dengan satu model yang disetujui dan satu bot Telegram khusus pengujian. Hanya satu numeric user ID operator yang boleh memperoleh respons DM. Seluruh grup harus ditolak pada baseline awal. Jangan mengaktifkan tool berisiko atau menggunakan data produksi.
 \end{activitybox}
 
 \subsection{Langkah kerja}
@@ -602,8 +607,8 @@ Siapkan satu Gateway lokal dengan satu model yang disetujui dan satu akun WhatsA
   \item Verifikasi Gateway dengan status biasa, \texttt{--require-rpc}, dan Control UI.
   \item Hubungkan provider/model dan jalankan pemeriksaan status dengan opsi \texttt{--check}. Setelah status sehat, selesaikan smoke test \texttt{OPENCLAW-OK}.
   \item Kenali lokasi workspace dan konfigurasi; jangan memasukkan secret ke workspace.
-  \item Pasang WhatsApp, terapkan baseline DM pairing dengan grup disabled, dan validasi konfigurasi.
-  \item Lakukan QR linking, setujui satu pengirim DM, lalu uji WA-01 sampai WA-05.
+  \item Buat bot melalui \texttt{@BotFather}, tambahkan channel Telegram, terapkan baseline DM pairing dengan grup disabled, dan validasi konfigurasi.
+  \item Setujui satu pengirim DM yang telah diverifikasi, ubah ke allowlist numeric untuk baseline satu operator, lalu uji TG-01 sampai TG-05.
   \item Jalankan audit akhir dan dokumentasikan temuan serta tindak lanjut tanpa data sensitif.
 \end{enumerate}
 
@@ -613,11 +618,11 @@ Siapkan satu Gateway lokal dengan satu model yang disetujui dan satu akun WhatsA
   \item Change record berisi platform, versi, metode instalasi, owner, model ID, dan hasil pemeriksaan.
   \item Konfigurasi yang telah disanitasi dan lolos \texttt{openclaw config validate}.
   \item Bukti CLI, Gateway, Control UI, dan channel probe yang tidak menampilkan secret.
-  \item Catatan hasil positive path dan negative path WhatsApp.
+  \item Catatan hasil positive path dan negative path Telegram.
   \item Daftar temuan audit beserta owner tindak lanjut.
 \end{itemize}
 
-Gunakan data dummy pada seluruh bukti. Sanitasi QR aktif, API key, token, pairing code yang masih berlaku, nomor lengkap, alamat internal, dan isi percakapan sebelum artefak dibagikan atau diarsipkan.
+Gunakan data dummy pada seluruh bukti. Sanitasi API key, bot token, pairing code yang masih berlaku, user/chat ID, username, alamat internal, dan isi percakapan sebelum artefak dibagikan atau diarsipkan.
 
 \section{Checklist Penyelesaian}
 
@@ -628,8 +633,8 @@ Gunakan data dummy pada seluruh bukti. Sanitasi QR aktif, API key, token, pairin
   \item Gateway sehat pada pemeriksaan service, koneksi, dan read RPC.
   \item Provider serta model terhubung tanpa secret di workspace atau bukti.
   \item Control UI menghasilkan respons smoke test yang diharapkan.
-  \item WhatsApp QR linking dan DM pairing dapat dibedakan serta diuji.
-  \item Nomor yang sah berhasil; nomor yang tidak sah tidak memperoleh akses otomatis.
+  \item Autentikasi bot Telegram dan otorisasi pengirim dapat dibedakan serta diuji.
+  \item Numeric user ID yang sah berhasil; akun yang tidak sah tidak memperoleh akses otomatis.
   \item Pesan grup ditolak pada baseline awal.
   \item Security audit dijalankan dan tindak lanjut mempunyai owner.
   \item Seluruh tangkapan layar dan log telah disanitasi.
@@ -640,7 +645,7 @@ Gunakan data dummy pada seluruh bukti. Sanitasi QR aktif, API key, token, pairin
   \item Gateway adalah control plane dan pemilik koneksi channel; Agent Runtime menjalankan loop model dan tool.
   \item Instalasi harus diverifikasi per lapisan: CLI, konfigurasi, Gateway, model, kemudian channel.
   \item Workspace, Skills, dan Memory memberi konteks, tetapi bukan pengganti policy, sandbox, atau kontrol kredensial.
-  \item QR linking menghubungkan akun WhatsApp; DM pairing mengizinkan pengirim. Keduanya adalah proses berbeda.
+  \item Bot token mengautentikasi bot Telegram; DM pairing atau allowlist mengizinkan pengirim. Keduanya adalah kontrol yang berbeda.
   \item Baseline yang siap dikembangkan mempunyai runtime tunggal yang jelas, secret terkelola, akses channel sempit, serta bukti positive dan negative path; baseline inilah yang digunakan untuk membangun agen pada Modul 5.
 \end{itemize}
 \end{summarybox}
