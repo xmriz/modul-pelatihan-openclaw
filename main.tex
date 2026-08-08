@@ -1,0 +1,64 @@
+\documentclass[11pt,a4paper,openany]{book}
+
+\input{config/preamble}
+
+\begin{document}
+
+\frontmatter
+\input{frontmatter/cover}
+
+\pagestyle{plain}
+\tableofcontents
+\cleardoublepage
+\input{frontmatter/timeline}
+\cleardoublepage
+
+\mainmatter
+\pagestyle{fancy}
+
+\begin{refsection}
+  \input{modules/module01}
+  \printbibliography[
+    heading=bibintoc,
+    title={Referensi Modul 1}
+  ]
+\end{refsection}
+
+\begin{refsection}
+  \input{modules/module02}
+  \printbibliography[heading=bibintoc,title={Referensi Modul 2}]
+\end{refsection}
+
+\begin{refsection}
+  \input{modules/module03}
+  \printbibliography[heading=bibintoc,title={Referensi Modul 3}]
+\end{refsection}
+
+\begin{refsection}
+  \input{modules/module04}
+  \printbibliography[heading=bibintoc,title={Referensi Modul 4}]
+\end{refsection}
+
+\begin{refsection}
+  \input{modules/module05}
+  \printbibliography[heading=bibintoc,title={Referensi Modul 5}]
+\end{refsection}
+
+\begin{refsection}
+  \input{modules/module06}
+  \printbibliography[heading=bibintoc,title={Referensi Modul 6}]
+\end{refsection}
+
+\begin{refsection}
+  \input{modules/module07}
+  {\renewcommand*{\bibfont}{\footnotesize}%
+   \setlength{\bibitemsep}{0.2\baselineskip}%
+   \printbibliography[heading=bibintoc,title={Referensi Modul 7}]}
+\end{refsection}
+
+\begin{refsection}
+  \input{modules/module08}
+  \printbibliography[heading=bibintoc,title={Referensi Modul 8}]
+\end{refsection}
+
+\end{document}

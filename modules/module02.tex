@@ -1,0 +1,549 @@
+\chapter{Agentic AI Design Patterns}
+\label{mod:design-patterns}
+
+\begin{tcolorbox}[
+  colback=OCNavy,colframe=OCNavy,coltext=white,arc=2mm,
+  left=5mm,right=5mm,top=4mm,bottom=4mm
+]
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries\sffamily}L{34mm}Y@{}}
+    Prasyarat & Memahami komponen dan siklus hidup sistem Agentic AI dari Modul 1 \\
+    Luaran & Rancangan pola, mekanisme pendukung, batas kewenangan, dan kontrol untuk satu kasus enterprise
+  \end{tabularx}
+\end{tcolorbox}
+
+Modul 1 menjelaskan \emph{apa} yang membedakan sistem Agentic AI dari aplikasi LLM biasa. Modul ini melanjutkannya dengan pertanyaan desain: \emph{bagaimana sistem mengatur pekerjaan, memperoleh informasi, memperbaiki hasil, dan melibatkan manusia?}
+
+Istilah \textbf{pola desain} (\eng{design pattern}, susunan tanggung jawab dan alur kontrol yang dapat digunakan kembali) dalam modul ini bukan nama produk atau fitur yang harus selalu diaktifkan. Pola adalah cara menyusun komponen. ReAct, Plan-and-Execute, Reflexion, dan Multi-Agent Collaboration termasuk pola agentic karena mengatur cara agen menentukan atau menjalankan langkah.
+
+Sebaliknya, Retrieval-Augmented Generation (RAG) dan Human-in-the-Loop (HITL) dibahas sebagai \textbf{mekanisme pendukung}. RAG memasok bukti eksternal agar jawaban berpijak pada sumber, sedangkan HITL menempatkan keputusan manusia pada titik yang berisiko. Keduanya dapat dipakai oleh sistem agentic maupun aplikasi non-agentic; karena itu keduanya tidak diposisikan sebagai pola yang setara dengan ReAct, Plan-and-Execute, Reflexion, atau Multi-Agent Collaboration \cite{lewis2020rag,nist2023airmf}.
+
+\begin{learningbox}
+Setelah menyelesaikan modul ini, peserta mampu:
+\begin{enumerate}
+  \item menjelaskan alur, manfaat, keterbatasan, dan prasyarat ReAct, Plan-and-Execute, Reflexion, serta Multi-Agent Collaboration;
+  \item membedakan pola agentic dari mekanisme RAG dan HITL;
+  \item memilih desain berdasarkan bentuk pekerjaan, kebutuhan data, kemampuan evaluasi, dan dampak tindakan;
+  \item menetapkan pemilik kontrol, batas iterasi, kriteria selesai, serta jalur eskalasi; dan
+  \item menyusun beberapa komponen menjadi satu arsitektur tanpa menambah kompleksitas yang tidak diperlukan.
+\end{enumerate}
+\end{learningbox}
+
+\section{Memulai dari Bentuk Pekerjaan}
+
+Pemilihan pola tidak dimulai dari pertanyaan ``berapa banyak agen yang ingin dibuat?'', melainkan dari bentuk pekerjaan yang harus diselesaikan. Proses yang langkahnya selalu sama lebih tepat dibuat sebagai \textbf{workflow deterministik} (alur dengan urutan dan aturan yang telah ditetapkan pengembang). Model hanya ditambahkan pada langkah yang memang memerlukan interpretasi bahasa, penilaian kontekstual, atau pemilihan tindakan.
+
+Urutan yang wajar adalah: gunakan aturan atau workflow biasa jika mencukupi; tambahkan satu panggilan model bila hanya diperlukan transformasi teks; gunakan satu agen bila langkah berikutnya harus dipilih secara dinamis; dan pertimbangkan beberapa agen hanya bila terdapat pemisahan peran, konteks, atau kewenangan yang nyata. Dengan urutan ini, kompleksitas merupakan jawaban atas kebutuhan, bukan tujuan tersendiri.
+
+\subsection{Lima pertanyaan sebelum memilih pola}
+
+\begin{enumerate}
+  \item \textbf{Apakah urutan langkah sudah diketahui?} Jika ya, workflow deterministik biasanya lebih mudah diuji. Jika langkah berikutnya bergantung pada hasil pencarian atau tool, ReAct dapat dipertimbangkan.
+  \item \textbf{Apakah pekerjaan dapat dipecah sebelum dijalankan?} Jika tugas panjang mempunyai keluaran dan dependensi yang jelas, Plan-and-Execute dapat membuat kemajuan lebih mudah dilacak.
+  \item \textbf{Apakah hasil dapat diperiksa secara objektif?} Jika tersedia tes, aturan bisnis, atau pemeriksa independen, Reflexion dapat digunakan untuk perbaikan terbatas.
+  \item \textbf{Apakah ada peran yang benar-benar berbeda?} Jika unit kerja memerlukan konteks, tool, atau hak akses yang berbeda, Multi-Agent Collaboration dapat memberi isolasi yang bermanfaat.
+  \item \textbf{Apakah keputusan memerlukan bukti atau persetujuan?} Tambahkan RAG untuk sumber pengetahuan yang harus dilacak dan HITL untuk tindakan yang memerlukan keputusan manusia.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Sinyal awal untuk memilih desain}
+\label{tab:design-signals}
+\small
+\begin{tabularx}{\textwidth}{@{}L{38mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Sinyal pada pekerjaan} &
+\color{white}\textbf{Pilihan awal} &
+\color{white}\textbf{Pertanyaan pengendali} \\
+\midrule
+Urutan tetap dan aturan stabil & Workflow deterministik & Dapatkah semua cabang ditulis dan diuji tanpa keputusan model? \\
+\rowcolor{OCLight}
+Langkah berikutnya bergantung pada hasil tool & ReAct & Tool apa yang boleh dipilih dan kapan loop harus berhenti? \\
+Tugas panjang dengan subtugas dan dependensi & Plan-and-Execute & Bagaimana rencana divalidasi dan kapan harus dibuat ulang? \\
+\rowcolor{OCLight}
+Hasil dapat dinilai dengan kriteria yang kuat & Reflexion & Siapa atau apa yang memeriksa hasil, dan berapa kali perbaikan boleh dilakukan? \\
+Peran, data, atau kewenangan harus dipisahkan & Multi-Agent Collaboration & Apakah pemisahan ini memberi batas nyata atau hanya menambah panggilan model? \\
+\rowcolor{OCLight}
+Jawaban memerlukan sumber internal/terkini & RAG sebagai mekanisme bukti & Apakah sumber relevan, mutakhir, dan boleh diakses pengguna? \\
+Tindakan mempunyai dampak material & HITL sebagai mekanisme kontrol & Informasi apa yang harus dilihat manusia sebelum memutuskan? \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Siapa yang menegakkan kontrol?}
+
+Instruksi di dalam prompt bukan batas keamanan. Model dapat \emph{mengusulkan} sebuah tindakan, tetapi komponen di luar model harus memutuskan apakah tindakan tersebut diizinkan. Pembagian tanggung jawab minimum adalah sebagai berikut.
+
+\begin{table}[H]
+\centering
+\caption{Pembagian tanggung jawab pada eksekusi agen}
+\small
+\begin{tabularx}{\textwidth}{@{}L{33mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Komponen} &
+\color{white}\textbf{Tanggung jawab} &
+\color{white}\textbf{Bukan tanggung jawabnya} \\
+\midrule
+Model & Memahami tujuan, menyusun usulan langkah, dan menghasilkan argumen tool & Memberikan izin keamanan kepada dirinya sendiri \\
+\rowcolor{OCLight}
+Orkestrator & Mengatur urutan, menyimpan status, membatasi iterasi, serta merutekan hasil & Menganggap seluruh output model atau tool benar \\
+Lapisan kebijakan & Memeriksa identitas, hak akses, jenis tindakan, dan batas nilai & Menafsirkan maksud pengguna secara bebas \\
+\rowcolor{OCLight}
+Tool atau layanan tujuan & Memvalidasi skema, aturan bisnis, dan transaksi pada batas sistem & Mempercayai input hanya karena berasal dari agen \\
+Manusia & Menilai konteks dan konsekuensi pada titik keputusan yang ditetapkan & Memeriksa setiap langkah berisiko rendah tanpa prioritas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Gunakan guardrail di luar model, termasuk allowlist, least privilege, batas waktu, batas biaya, dan validasi skema. Prinsip ini berlaku untuk semua pola yang dibahas selanjutnya.
+
+\section{ReAct: Memilih Langkah Berdasarkan Observasi}
+
+\textbf{ReAct} berasal dari \eng{reasoning and acting}. Pola ini menyelang-nyelingkan penentuan langkah, tindakan, dan observasi: agen menilai keadaan saat ini, memilih tindakan, menerima hasil dari lingkungan, lalu menentukan langkah berikutnya. Paper ReAct menunjukkan bahwa hubungan antara penalaran dan tindakan membantu model memperbarui rencana ketika memperoleh informasi baru dari lingkungan \cite{yao2023react}.
+
+Diagram pada Gambar~\ref{fig:react-flow} perlu dibaca sebagai sebuah loop, bukan urutan yang harus selalu diulang. Loop selesai ketika tujuan tercapai, bukti tidak mencukupi, batas tercapai, atau tindakan berikutnya memerlukan eskalasi.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.88\textwidth]{Alur Kerja ReAct.pdf}
+  \caption{Siklus umum ReAct}
+  \label{fig:react-flow}
+  \sourcecaption{Adaptasi konseptual berdasarkan Yao dkk. \cite{yao2023react}.}
+\end{figure}
+
+Dalam implementasi enterprise, siklus tersebut sebaiknya diterjemahkan menjadi enam langkah yang dapat diaudit.
+
+\begin{enumerate}
+  \item \textbf{Menilai status.} Agen membaca tujuan, status pekerjaan, hasil sebelumnya, dan batas yang masih tersedia.
+  \item \textbf{Mengusulkan tindakan.} Model memilih tool dan menyusun argumen dalam format terstruktur.
+  \item \textbf{Memeriksa kebijakan.} Orkestrator atau lapisan kebijakan memeriksa hak akses, skema, batas nilai, serta kebutuhan persetujuan.
+  \item \textbf{Menjalankan tool.} Tool melakukan satu operasi yang jelas dan mengembalikan status keberhasilan atau kegagalan.
+  \item \textbf{Menafsirkan observasi.} Hasil tool diperlakukan sebagai data yang belum tepercaya; teks dari halaman web atau dokumen tidak boleh otomatis dianggap sebagai instruksi.
+  \item \textbf{Berhenti atau melanjutkan.} Orkestrator memeriksa kriteria selesai, batas langkah, waktu, dan biaya sebelum mengizinkan iterasi berikutnya.
+\end{enumerate}
+
+Catatan penalaran internal model tidak perlu ditampilkan atau disimpan sebagai audit trail. Yang perlu direkam sebagai trajectory adalah tujuan, tool yang diusulkan dan dijalankan, parameter penting, hasil terstruktur, keputusan kebijakan, serta alasan berhenti atau eskalasi.
+
+\subsection{Contoh: triage insiden layanan}
+
+Misalkan agen diminta mencari penyebab lonjakan kesalahan pada layanan pembayaran. Agen membaca tiket, mengambil metrik layanan, menemukan lonjakan setelah sebuah deployment, lalu membandingkan perubahan versi. Karena hasil satu tool menentukan pencarian berikutnya, ReAct sesuai untuk tahap investigasi.
+
+Namun kewenangannya harus dipisahkan. Tool metrik dan log dapat bersifat baca-saja. Agen boleh menyusun rekomendasi rollback, tetapi eksekusi rollback harus melewati kebijakan dan persetujuan operator. Dengan demikian, kemampuan beradaptasi tidak berubah menjadi kewenangan tanpa batas.
+
+\subsection{Kegagalan umum dan respons aman}
+
+\begin{table}[H]
+\centering
+\caption{Kegagalan umum pada ReAct}
+\small
+\begin{tabularx}{\textwidth}{@{}L{36mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Kegagalan} &
+\color{white}\textbf{Tanda yang terlihat} &
+\color{white}\textbf{Respons desain} \\
+\midrule
+Loop berulang & Tool dan pertanyaan yang sama dipanggil tanpa informasi baru & Deteksi pengulangan, batasi langkah, lalu minta klarifikasi atau eskalasi \\
+\rowcolor{OCLight}
+Tool keliru & Agen memilih sumber yang tidak relevan atau operasi yang terlalu luas & Gunakan deskripsi tool yang spesifik, allowlist, dan contoh pemilihan \\
+Observasi berbahaya & Isi dokumen mencoba mengubah instruksi atau meminta kredensial & Pisahkan data dari instruksi, sanitasi output, dan tegakkan kebijakan di luar model \\
+\rowcolor{OCLight}
+Tujuan semu tercapai & Agen berhenti setelah memperoleh jawaban parsial & Tetapkan kriteria selesai yang dapat diperiksa, bukan sekadar keputusan model \\
+Biaya tidak terkendali & Terlalu banyak pencarian atau konteks semakin besar & Batasi waktu, token, biaya, dan jumlah hasil per tool \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+ReAct tepat ketika adaptasi lokal lebih penting daripada rencana lengkap di awal. Jika tugas memiliki banyak tahap yang dapat dipisahkan dan kemajuannya perlu terlihat sejak awal, Plan-and-Execute memberi struktur yang lebih jelas.
+
+\section{Plan-and-Execute: Memisahkan Rencana dari Pelaksanaan}
+
+\textbf{Plan-and-Execute} memisahkan \textbf{planner} (komponen yang menyusun rencana) dari \textbf{executor} (komponen yang menjalankan langkah yang telah disetujui). Pemisahan ini memungkinkan organisasi memvalidasi urutan, dependensi, kewenangan, dan biaya sebelum pekerjaan dilakukan.
+
+Penelitian Plan-and-Solve menunjukkan bahwa membuat rencana dan membagi masalah menjadi subtugas dapat mengurangi langkah yang terlewat pada penalaran multi-tahap \cite{wang2023planandsolve}. Penelitian tersebut mendukung manfaat perencanaan, tetapi tidak mendefinisikan seluruh arsitektur Plan-and-Execute untuk produksi. Pada sistem enterprise, rencana masih harus berbentuk data terstruktur, diperiksa oleh kebijakan, dan dijalankan oleh komponen yang kewenangannya dibatasi.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.9\textwidth]{Alur Kerja Plan-and-Execute.pdf}
+  \caption{Pemisahan perencanaan dan eksekusi pada Plan-and-Execute}
+  \label{fig:plan-execute-flow}
+  \sourcecaption{Sintesis penulis dengan landasan pemisahan rencana dan subtugas dari Wang dkk. \cite{wang2023planandsolve}.}
+\end{figure}
+
+Diagram tersebut tidak berarti executor harus mengikuti rencana secara buta. Sebelum setiap langkah, executor harus memastikan bahwa dependensi telah terpenuhi, input masih valid, tool diizinkan, dan dampak tindakan masih berada dalam batas yang disetujui.
+
+\subsection{Perbedaan dengan workflow dan ReAct}
+
+\begin{table}[H]
+\centering
+\caption{Perbedaan workflow, ReAct, dan Plan-and-Execute}
+\small
+\begin{tabularx}{\textwidth}{@{}L{34mm}YYY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Aspek} &
+\color{white}\textbf{Workflow deterministik} &
+\color{white}\textbf{ReAct} &
+\color{white}\textbf{Plan-and-Execute} \\
+\midrule
+Pembuat urutan & Pengembang menetapkan alur & Agen memilih langkah berikutnya saat berjalan & Planner membuat rencana tugas sebelum eksekusi \\
+\rowcolor{OCLight}
+Perubahan alur & Melalui aturan yang telah ditulis & Lokal, setelah setiap observasi & Melalui revisi rencana yang tervalidasi \\
+Keterlacakan & Tinggi karena alur telah diketahui & Perlu merekam setiap pilihan tool & Tinggi jika langkah dan dependensi terstruktur \\
+\rowcolor{OCLight}
+Paling sesuai & Proses stabil dan berulang & Investigasi atau pencarian adaptif & Pekerjaan panjang yang dapat didekomposisi \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Plan-and-Execute masih dapat memakai ReAct di dalam satu subtugas. Contohnya, planner menetapkan tahap ``kumpulkan bukti gangguan'', sedangkan executor memakai ReAct untuk memilih log atau metrik yang relevan. Hubungan ini menunjukkan bahwa pola dapat disusun bertingkat, bukan saling menggantikan secara mutlak.
+
+\subsection{Rencana harus menjadi kontrak yang dapat diperiksa}
+
+Rencana dalam paragraf bebas sulit divalidasi. Gunakan struktur yang memuat identitas langkah, tujuan, dependensi, tool yang boleh digunakan, keluaran, kriteria selesai, dan kondisi kegagalan. Contoh berikut menunjukkan bentuk minimal; nama field dapat disesuaikan dengan orkestrator yang digunakan.
+
+\begin{lstlisting}[language={},caption={Contoh kontrak rencana terstruktur}]
+{
+  "goal": "Menyusun ringkasan risiko pemasok",
+  "steps": [
+    {
+      "id": "S1",
+      "objective": "Mengambil data pemasok yang diizinkan",
+      "depends_on": [],
+      "allowed_tools": ["supplier_api.read"],
+      "output_schema": "supplier_snapshot_v1",
+      "done_when": "snapshot tervalidasi dan bertanggal hari ini"
+    },
+    {
+      "id": "S2",
+      "objective": "Menilai risiko berdasarkan kebijakan aktif",
+      "depends_on": ["S1"],
+      "allowed_tools": ["policy_search.read"],
+      "output_schema": "risk_assessment_v1",
+      "done_when": "setiap temuan memiliki bukti"
+    }
+  ]
+}
+\end{lstlisting}
+
+Ketika kondisi berubah, sistem melakukan \textbf{replanning} (membuat atau memperbarui rencana berdasarkan keadaan terbaru), bukan diam-diam melewati langkah. Replanning diperlukan jika input utama berubah, tool gagal secara permanen, dependensi tidak terpenuhi, kebijakan menolak tindakan, atau rencana tidak lagi dapat mencapai tujuan. Rencana yang masih valid tidak perlu dibuat ulang setelah setiap langkah karena hal itu menambah biaya dan mengurangi keterlacakan.
+
+\begin{keybox}[Batas Kewenangan Planner]
+Planner menyusun usulan pekerjaan, bukan memberikan izin. Setiap langkah tetap diperiksa ketika akan dijalankan. Persetujuan atas sebuah rencana juga tidak otomatis mengizinkan parameter baru, penerima baru, atau nilai transaksi yang berubah setelah persetujuan.
+\end{keybox}
+
+Plan-and-Execute membantu memastikan pekerjaan lengkap, tetapi tidak otomatis membuat keluaran setiap langkah benar. Bila keluaran dapat diuji dan diperbaiki, Reflexion dapat ditambahkan secara terbatas.
+
+\section{Reflexion: Belajar dari Umpan Balik dalam Satu Tugas}
+
+\textbf{Reflexion} adalah pola ketika agen menggunakan umpan balik dalam bahasa untuk memperbaiki percobaan berikutnya tanpa memperbarui bobot model. Dalam penelitian aslinya, pengalaman dan refleksi disimpan sebagai \textbf{episodic memory} (catatan pengalaman dari percobaan sebelumnya pada tugas terkait) yang dapat membantu percobaan berikutnya \cite{shinn2023reflexion}.
+
+Pola ini umumnya memiliki tiga peran logis:
+
+\begin{enumerate}
+  \item \textbf{Actor} menghasilkan jawaban atau melakukan tugas.
+  \item \textbf{Evaluator} memeriksa hasil terhadap kriteria dan menghasilkan umpan balik.
+  \item \textbf{Reflection memory} menyimpan pelajaran yang spesifik dan dapat digunakan pada percobaan berikutnya.
+\end{enumerate}
+
+Ketiga peran tersebut tidak harus berupa tiga agen atau tiga model. Satu aplikasi dapat menjalankannya dalam tahap terpisah. Yang penting, kriteria evaluasi, batas percobaan, dan status hasil terlihat jelas.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.9\textwidth]{Alur Kerja Reflexion.pdf}
+  \caption{Perbaikan iteratif berbasis evaluasi pada Reflexion}
+  \label{fig:reflexion-flow}
+  \sourcecaption{Adaptasi konseptual berdasarkan Shinn dkk. \cite{shinn2023reflexion}.}
+\end{figure}
+
+Gambar~\ref{fig:reflexion-flow} perlu dibaca dengan satu syarat: loop hanya bermanfaat bila evaluasi menyediakan informasi baru. Meminta model ``coba pikirkan lagi'' tanpa kriteria, bukti, atau hasil tes bukan kontrol kualitas yang kuat.
+
+\subsection{Kekuatan evaluator menentukan nilai loop}
+
+\textbf{Verifier} (pemeriksa yang menentukan apakah keluaran memenuhi kriteria) sebaiknya menggunakan bukti yang lebih kuat daripada pendapat actor. Tingkat kekuatannya dapat dilihat pada Tabel berikut.
+
+\begin{table}[H]
+\centering
+\caption{Contoh evaluator dari yang lebih kuat hingga lebih lemah}
+\small
+\begin{tabularx}{\textwidth}{@{}L{39mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Evaluator} &
+\color{white}\textbf{Contoh} &
+\color{white}\textbf{Batas penggunaan} \\
+\midrule
+Aturan atau eksekusi objektif & Unit test, validasi skema, rekonsiliasi total, pemeriksaan izin & Kuat untuk properti yang dapat dihitung; belum menilai kegunaan atau konteks \\
+\rowcolor{OCLight}
+Perbandingan terhadap sumber & Kecocokan sitasi, nilai pada sistem sumber, kebijakan yang berlaku & Bergantung pada kualitas dan versi sumber \\
+Reviewer manusia & Penilaian risiko, kepatutan, atau konteks bisnis & Terbatas oleh waktu, konsistensi, dan informasi yang ditampilkan \\
+\rowcolor{OCLight}
+Model evaluator & Penilaian format, kelengkapan, atau rubrik bahasa & Dapat berbagi bias dan kesalahan dengan actor; perlu kalibrasi \\
+Kritik oleh model yang sama & Model mengkritik jawaban yang baru dibuatnya & Berguna untuk saran awal, tetapi bukan bukti independen \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Contoh yang tepat adalah agen pembuat kode yang menjalankan unit test. Pesan kegagalan memberikan umpan balik konkret, lalu agen memperbaiki kode maksimal dua kali. Contoh yang lemah adalah agen pembuat keputusan kredit yang terus mengkritik keputusannya sendiri sampai terdengar meyakinkan; tidak ada evaluator independen dan dampaknya terlalu tinggi.
+
+\begin{warningbox}[Reflexion Bukan Persetujuan Mandiri]
+Reflexion meningkatkan peluang perbaikan, tetapi tidak mengubah model menjadi pemeriksa yang independen. Batasi jumlah percobaan, simpan versi keluaran, hentikan loop jika tidak ada kemajuan, dan eskalasikan bila kriteria tetap gagal.
+\end{warningbox}
+
+Jika perbaikan memerlukan keahlian, data, atau kewenangan yang berbeda, memisahkan peran ke beberapa agen mungkin lebih tepat daripada memperpanjang loop satu agen.
+
+\section{Multi-Agent Collaboration: Memisahkan Peran dan Batas}
+
+Dalam konteks modul ini, \textbf{Multi-Agent Collaboration} berarti beberapa agen dengan tujuan lokal, konteks, tool, atau kewenangan yang berbeda saling bertukar keluaran untuk menyelesaikan satu tujuan yang lebih besar. Kerangka seperti AutoGen menunjukkan bahwa aplikasi dapat disusun sebagai percakapan antaragen yang menggabungkan model, tool, dan masukan manusia \cite{wu2024autogen}. Hal tersebut menunjukkan kemungkinan arsitektur, bukan jaminan bahwa lebih banyak agen menghasilkan kualitas yang lebih baik.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=.9\textwidth]{Alur Kerja Multi-Agent.pdf}
+  \caption{Contoh koordinasi beberapa agen spesialis}
+  \label{fig:multi-agent-flow}
+  \sourcecaption{Sintesis penulis berdasarkan konsep kolaborasi antaragen \cite{wu2024autogen}.}
+\end{figure}
+
+Pada Gambar~\ref{fig:multi-agent-flow}, agen koordinator tidak boleh sekadar meneruskan percakapan panjang. Ia membagi unit kerja, menerima keluaran terstruktur, menangani kegagalan, dan menetapkan siapa yang berwenang menghasilkan keputusan akhir.
+
+\subsection{Bentuk koordinasi yang umum}
+
+\begin{table}[H]
+\centering
+\caption{Bentuk koordinasi multi-agent}
+\small
+\begin{tabularx}{\textwidth}{@{}L{34mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Bentuk} &
+\color{white}\textbf{Cara kerja} &
+\color{white}\textbf{Kapan berguna} \\
+\midrule
+Pipeline spesialis (alur berantai) & Keluaran agen pertama menjadi input agen berikutnya & Tahap mempunyai urutan dan keahlian berbeda, misalnya riset--analisis--editorial \\
+\rowcolor{OCLight}
+Supervisor--worker & Supervisor membagi tugas dan menggabungkan hasil worker & Banyak unit kerja serupa atau dapat dikerjakan paralel \\
+Spesialis paralel & Beberapa agen menilai aspek berbeda dari input yang sama & Perspektif memang terpisah, misalnya legal, keamanan, dan finansial \\
+\rowcolor{OCLight}
+Reviewer terpisah & Agen pembuat menyerahkan hasil kepada agen pemeriksa & Pemeriksa mempunyai kriteria, konteks, atau tool verifikasi yang berbeda \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Gunakan multi-agent bila pemisahan memberi manfaat yang dapat disebutkan: hak akses berbeda, data sensitif harus diisolasi, konteks terlalu besar untuk satu peran, pekerjaan benar-benar paralel, atau ada pemeriksaan independen. Jika semua ``agen'' menggunakan model, prompt, data, tool, dan kewenangan yang sama, pemisahan tersebut sering hanya menambah biaya dan titik kegagalan.
+
+\subsection{Kontrak antaragen}
+
+Perpindahan pekerjaan dari satu agen ke agen lain disebut \textbf{handoff} (serah-terima tugas beserta konteks dan statusnya). Handoff perlu berupa kontrak data, bukan percakapan yang maknanya harus ditebak penerima.
+
+\begin{keybox}[Isi Minimum Handoff]
+Sertakan identitas tugas, tujuan lokal, input wajib, sumber yang digunakan, format keluaran, tingkat keyakinan atau status verifikasi, kesalahan yang terjadi, tindakan yang masih diperlukan, serta \textbf{correlation ID} (identitas bersama untuk menelusuri satu pekerjaan melintasi beberapa komponen). Tetapkan juga agen atau manusia yang berwenang mengambil keputusan akhir.
+\end{keybox}
+
+Jangan mengirim seluruh riwayat percakapan bila ringkasan terstruktur sudah cukup. Selain meningkatkan biaya dan kehilangan fokus, riwayat dapat membawa data yang tidak diperlukan ke agen dengan kewenangan berbeda.
+
+\subsection{Implikasi pada OpenClaw}
+
+Dokumentasi resmi OpenClaw menjelaskan bahwa satu Gateway dapat menjalankan beberapa agen yang masing-masing mempunyai workspace, direktori state, penyimpanan sesi, dan binding kanal sendiri. \textbf{Binding} adalah aturan rute yang menentukan pesan dari kanal, akun, atau pengirim tertentu masuk ke agen yang mana \cite{openclaw2026multiagent}.
+
+Isolasi logis tersebut perlu dipahami secara tepat. Dokumentasi yang sama menjelaskan bahwa workspace menjadi direktori kerja bawaan, tetapi bukan pembatas filesystem yang keras; akses path absolut masih dapat mencapai lokasi lain pada host jika \textbf{sandboxing} (menjalankan proses dalam lingkungan terisolasi dengan akses terbatas) tidak diaktifkan. Penyimpanan plugin tertentu juga dapat bersifat bersama. Karena itu, memisahkan nama agen atau workspace belum cukup untuk memisahkan pihak yang saling tidak percaya. Batas filesystem, kredensial, tool, dan identitas tetap harus dikonfigurasi secara eksplisit \cite{openclaw2026multiagent}.
+
+Setelah pola pengaturan pekerjaan dipahami, dua kebutuhan lintas pola perlu ditambahkan secara terpisah: bukti yang dapat ditelusuri dan keterlibatan manusia pada keputusan berisiko.
+
+\section{RAG sebagai Mekanisme Bukti dan Grounding}
+
+RAG mengambil bagian sumber yang relevan sebelum model menyusun jawaban. Penelitian RAG menggabungkan pengetahuan pada parameter model dengan indeks eksternal untuk tugas berbasis pengetahuan \cite{lewis2020rag}. Dalam penggunaan enterprise, RAG memungkinkan informasi diperbarui di sumber tanpa melatih ulang model dan memungkinkan jawaban menyertakan bukti yang dapat diperiksa.
+
+RAG adalah salah satu cara melakukan grounding. RAG tidak otomatis bersifat agentic. Alur tetap \emph{query--retrieve--generate} dapat berjalan tanpa agen. RAG menjadi bagian dari perilaku agentic bila agen memutuskan kapan pencarian diperlukan, memilih sumber, menulis ulang query, menilai kecukupan bukti, atau mengulang pencarian.
+
+\subsection{Alur minimum dan istilah penting}
+
+\begin{enumerate}
+  \item Pertanyaan pengguna diubah menjadi query pencarian yang mempertahankan maksud dan batas akses.
+  \item \textbf{Retriever} (komponen pencari) memilih \textbf{chunk} (potongan dokumen yang menjadi unit pencarian) yang relevan.
+  \item Sistem melakukan \textbf{reranking} (mengurutkan ulang hasil dengan penilaian relevansi tambahan), membuang duplikasi, dan memfilter sumber yang tidak diizinkan.
+  \item Model menyusun jawaban dari bukti yang lolos dan menyertakan sitasi atau identitas sumber.
+  \item Sistem memeriksa bahwa sumber benar-benar mendukung klaim penting dan menampilkan ketidakpastian bila bukti tidak cukup.
+\end{enumerate}
+
+Hak akses harus diperiksa ketika dokumen diindeks dan kembali ketika hasil diambil. Filter ACL tidak boleh hanya ditulis di prompt; retriever atau lapisan data harus menegakkannya. Sistem juga perlu mengelola freshness agar kebijakan lama tidak diperlakukan sebagai versi yang berlaku.
+
+\begin{table}[H]
+\centering
+\caption{RAG tetap dan RAG dalam alur agentic}
+\small
+\begin{tabularx}{\textwidth}{@{}L{35mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Aspek} &
+\color{white}\textbf{Pipeline RAG tetap} &
+\color{white}\textbf{RAG dalam alur agentic} \\
+\midrule
+Keputusan mencari & Selalu dilakukan pada titik yang sama & Agen mencari hanya jika tugas memerlukannya \\
+\rowcolor{OCLight}
+Pemilihan sumber & Sumber ditetapkan konfigurasi & Agen memilih di antara sumber yang telah diizinkan \\
+Perbaikan query & Aturan atau satu transformasi & Agen dapat memperbaiki query setelah melihat kekurangan hasil \\
+\rowcolor{OCLight}
+Kondisi berhenti & Setelah satu kali retrieval & Setelah bukti cukup atau batas pencarian tercapai \\
+Risiko tambahan & Retrieval buruk atau sumber salah & Seluruh risiko di kiri ditambah loop, biaya, dan pemilihan tool yang keliru \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+RAG tidak menjamin kebenaran. Dokumen sumber dapat salah, hasil dapat tidak relevan, izin dapat bocor, atau model dapat membuat klaim yang tidak didukung. Implementasi chunking (membagi dokumen menjadi unit pencarian), embedding (representasi numerik untuk mengukur kemiripan makna), vector database, retrieval, dan evaluasi dibahas secara khusus pada Modul 7.
+
+\section{HITL sebagai Mekanisme Keputusan Manusia}
+
+HITL adalah mekanisme yang menempatkan manusia pada titik tertentu untuk meninjau, mengoreksi, menyetujui, menolak, atau mengambil alih pekerjaan sistem. HITL bukan sekadar tombol \emph{Approve}; peran manusia, informasi yang ditampilkan, batas waktu, dan akibat keputusan harus ditetapkan. NIST AI RMF menekankan kejelasan peran serta tanggung jawab dalam konfigurasi manusia--AI dan dokumentasi proses pengawasan manusia \cite{nist2023airmf}.
+
+\subsection{Tiga bentuk intervensi yang mudah dibedakan}
+
+\begin{table}[H]
+\centering
+\caption{Penempatan manusia berdasarkan dampak tindakan}
+\small
+\begin{tabularx}{\textwidth}{@{}L{31mm}L{37mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Bentuk} &
+\color{white}\textbf{Contoh} &
+\color{white}\textbf{Peran manusia} &
+\color{white}\textbf{Kapan digunakan} \\
+\midrule
+Review setelah proses & Ringkasan dokumen internal & Memeriksa sampel, memberi koreksi, dan mencari pola kegagalan & Dampak rendah dan hasil mudah dibatalkan \\
+\rowcolor{OCLight}
+Persetujuan sebelum tindakan & Pengiriman laporan ke pihak eksternal & Menilai isi, penerima, sumber, dan dampak sebelum sistem bertindak & Dampak sedang atau tinggi tetapi tindakan boleh dilakukan sistem setelah disetujui \\
+Eksekusi oleh manusia & Pembayaran, perubahan hak akses, atau keputusan ketenagakerjaan & Agen menyiapkan informasi; manusia melakukan tindakan pada sistem resmi & Tindakan kritis atau kebijakan melarang eksekusi otomatis \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tingkat keyakinan model dapat menjadi salah satu sinyal eskalasi, tetapi tidak boleh menjadi satu-satunya dasar. Model dapat tampak yakin ketika salah. Gunakan gabungan jenis tindakan, nilai transaksi, sensitivitas data, pihak penerima, kelengkapan bukti, dan hasil validasi.
+
+Antarmuka persetujuan harus menjawab lima pertanyaan: apa yang akan dilakukan, kepada siapa, data apa yang digunakan, bukti apa yang mendukungnya, dan apa dampak atau cara membatalkannya. Jika reviewer menerima terlalu banyak permintaan yang serupa dan cenderung menyetujui tanpa pemeriksaan, terjadi \textbf{approval fatigue} (kelelahan akibat volume persetujuan yang membuat review menjadi formalitas). Kurangi risiko ini dengan tingkat kontrol berdasarkan dampak, ringkasan perubahan, prioritas yang jelas, dan aturan otomatis untuk tindakan berisiko rendah.
+
+\begin{warningbox}[Persetujuan Harus Terikat pada Tindakan]
+Persetujuan berlaku untuk isi, penerima, parameter, dan masa berlaku yang ditampilkan. Jika salah satunya berubah, sistem harus meminta persetujuan baru. Jangan menggunakan satu persetujuan umum untuk serangkaian tindakan yang belum diketahui.
+\end{warningbox}
+
+\section{Menyusun Pola dan Mekanisme secara Proporsional}
+
+Satu solusi dapat memakai beberapa pola dan mekanisme, tetapi setiap tambahan harus menjawab kegagalan atau kebutuhan yang spesifik. Hindari menumpuk ReAct, planner, evaluator, beberapa agen, RAG, dan approval sekaligus hanya karena semuanya tersedia. Mulailah dari alur utama, tambahkan bukti jika dibutuhkan, lalu tempatkan kontrol pada batas dampak.
+
+\begin{longtable}{@{}L{28mm}L{42mm}L{42mm}L{34mm}@{}}
+\caption{Perbandingan pola agentic dan mekanisme pendukung}
+\label{tab:pattern-comparison}\\
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Komponen} &
+\color{white}\textbf{Gunakan ketika} &
+\color{white}\textbf{Kurang sesuai ketika} &
+\color{white}\textbf{Kontrol minimum} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Komponen} &
+\color{white}\textbf{Gunakan ketika} &
+\color{white}\textbf{Kurang sesuai ketika} &
+\color{white}\textbf{Kontrol minimum} \\
+\midrule
+\endhead
+ReAct & Langkah berikutnya bergantung pada observasi atau hasil tool & Semua langkah sudah tetap dan harus sangat konsisten & Allowlist tool, validasi, dan batas loop \\
+\rowcolor{OCLight}
+Plan-and-Execute & Tugas panjang dapat dipecah menjadi keluaran dan dependensi yang jelas & Rencana cepat menjadi usang atau tugas hanya satu langkah & Validator rencana dan aturan replanning \\
+Reflexion & Hasil dapat diuji dan umpan balik memberi informasi baru & Tidak ada verifier yang layak atau keputusan berdampak tinggi & Batas percobaan dan evaluator independen \\
+\rowcolor{OCLight}
+Multi-Agent & Peran, konteks, hak akses, atau pekerjaan paralel benar-benar berbeda & Semua peran memakai konteks dan kewenangan yang sama & Kontrak handoff dan pemilik keputusan akhir \\
+RAG & Jawaban memerlukan sumber eksternal, privat, atau mutakhir & Tugas tidak memerlukan pengetahuan tambahan & Filter akses, sitasi, dan pengujian retrieval \\
+\rowcolor{OCLight}
+HITL & Manusia perlu menilai konteks atau konsekuensi sebelum tindakan & Reviewer tidak mendapat informasi atau kewenangan yang memadai & Tampilan bukti, parameter tindakan, dan audit keputusan \\
+\bottomrule
+\end{longtable}
+
+\subsection{Contoh komposit: analisis risiko pemasok}
+
+Kasus ini memerlukan data operasional, kebijakan pengadaan, penilaian beberapa indikator, dan persetujuan sebelum hasil diedarkan. Desain yang proporsional dapat disusun sebagai berikut.
+
+\begin{table}[H]
+\centering
+\caption{Pemetaan kebutuhan analisis pemasok ke komponen desain}
+\small
+\begin{tabularx}{\textwidth}{@{}L{14mm}L{39mm}L{38mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Tahap} &
+\color{white}\textbf{Kebutuhan} &
+\color{white}\textbf{Komponen} &
+\color{white}\textbf{Batas dan hasil} \\
+\midrule
+1 & Menetapkan data dan analisis yang diperlukan & Plan-and-Execute & Rencana berisi dependensi, keluaran, dan sumber yang diizinkan \\
+\rowcolor{OCLight}
+2 & Mengambil data dari beberapa API baca-saja & ReAct di dalam tahap pengumpulan & Maksimal jumlah panggilan; tidak memiliki operasi ubah \\
+3 & Mengambil kebijakan dan kontrak yang berlaku & RAG & ACL ditegakkan saat retrieval; setiap temuan memiliki sumber \\
+\rowcolor{OCLight}
+4 & Memeriksa total, format, dan dukungan bukti & Reflexion terbatas & Aturan objektif dijalankan; maksimal dua kali perbaikan \\
+5 & Menentukan apakah laporan boleh diedarkan & HITL & Manajer kategori melihat penerima, temuan, bukti, dan versi laporan \\
+\rowcolor{OCLight}
+6 & Mendistribusikan laporan yang disetujui & Workflow deterministik & Konten dan penerima harus sama dengan objek yang disetujui \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Multi-agent tidak otomatis diperlukan pada contoh ini. Tambahkan agen terpisah hanya jika, misalnya, pemeriksa kepatuhan harus memakai sumber dan hak akses yang tidak boleh tersedia bagi agen analisis. Keputusan ini menjaga arsitektur tetap dapat dijelaskan dan diuji.
+
+\section{Uji Pemahaman Terapan}
+
+\begin{activitybox}[Uji Pemahaman --- Rancangan Pola]
+Pilih satu kasus: triage insiden, onboarding pemasok, ringkasan kepatuhan, atau market update. Kerjakan secara mandiri.
+
+\begin{enumerate}
+  \item Nyatakan tujuan, ruang lingkup, dan definisi selesai yang dapat diperiksa.
+  \item Tandai langkah yang deterministik dan langkah yang memerlukan keputusan model.
+  \item Pilih satu pola agentic utama. Jelaskan kebutuhan yang membuat pola tersebut relevan.
+  \item Jika menambahkan pola kedua, jelaskan kegagalan spesifik yang ditanganinya.
+  \item Tentukan apakah solusi memerlukan RAG. Sebutkan sumber dan aturan aksesnya.
+  \item Tentukan apakah solusi memerlukan HITL. Sebutkan tindakan, informasi untuk reviewer, dan akibat penolakan.
+  \item Tetapkan tool, pemilik izin, skema output, batas iterasi, waktu, dan biaya.
+  \item Tuliskan tiga kondisi gagal dan respons aman untuk masing-masing kondisi.
+\end{enumerate}
+\end{activitybox}
+
+\subsection{Panduan cek mandiri}
+
+\begin{itemize}[label=$\square$]
+  \item Tujuan dan definisi selesai tidak bergantung pada penilaian model semata.
+  \item Pola dipilih karena bentuk pekerjaan, bukan karena popularitas istilah.
+  \item RAG dan HITL diperlakukan sebagai mekanisme lintas pola, bukan pola penalaran yang setara.
+  \item Model mengusulkan tindakan; komponen di luar model menegakkan izin.
+  \item Tool menggunakan hak akses minimum dan memvalidasi inputnya sendiri.
+  \item Observasi dari tool diperlakukan sebagai data yang belum tepercaya.
+  \item Setiap loop mempunyai batas, kondisi berhenti, dan jalur eskalasi.
+  \item Tindakan sulit dibatalkan memerlukan kontrol manusia atau eksekusi deterministik.
+  \item Log dapat merekonstruksi rencana, tool call, hasil, keputusan kebijakan, dan persetujuan.
+\end{itemize}
+
+\section{Uji Pemahaman Akhir}
+
+\begin{enumerate}
+  \item Mengapa workflow deterministik sebaiknya menjadi pilihan awal untuk urutan yang sudah tetap?
+  \item Pada ReAct, komponen mana yang seharusnya memberikan izin menjalankan tool? Jelaskan alasannya.
+  \item Apa perbedaan utama antara Plan-and-Execute dan workflow deterministik?
+  \item Mengapa kritik dari model yang sama belum dapat dianggap sebagai verifier independen pada Reflexion?
+  \item Sebutkan dua kondisi yang benar-benar membenarkan penggunaan beberapa agen.
+  \item Mengapa workspace terpisah pada OpenClaw belum otomatis menjadi batas keamanan filesystem?
+  \item Kapan RAG tetap merupakan pipeline non-agentic, dan kapan ia menjadi bagian dari perilaku agentic?
+  \item Informasi apa yang harus ditampilkan sebelum manusia menyetujui pengiriman pesan eksternal?
+\end{enumerate}
+
+\begin{summarybox}
+\begin{itemize}
+  \item ReAct memilih langkah berdasarkan observasi; Plan-and-Execute memisahkan rencana terstruktur dari pelaksanaan.
+  \item Reflexion memerlukan umpan balik yang informatif dan batas percobaan; multi-agent memerlukan pemisahan peran atau kewenangan yang nyata.
+  \item RAG adalah mekanisme untuk memasok bukti, sedangkan HITL adalah mekanisme untuk menempatkan keputusan manusia pada titik yang tepat.
+  \item Model dapat mengusulkan tindakan, tetapi orkestrator, lapisan kebijakan, tool, dan manusia harus menegakkan batasnya.
+  \item Pola dan mekanisme boleh digabungkan bila setiap komponen menjawab kebutuhan yang jelas serta tetap dapat diuji dan diaudit.
+\end{itemize}
+\end{summarybox}
+
+Modul berikutnya membahas bagaimana rancangan tersebut dikelola di lingkungan enterprise: evaluasi, keamanan, operasi model, dan tata kelola sepanjang siklus hidup agen.

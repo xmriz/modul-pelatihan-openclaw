@@ -1,0 +1,897 @@
+\chapter{Understanding Enterprise Agentic AI}
+\label{mod:enterprise-agentic-ai}
+
+\begin{tcolorbox}[
+  colback=OCNavy,colframe=OCNavy,coltext=white,arc=2mm,
+  left=5mm,right=5mm,top=4mm,bottom=4mm
+]
+  \begin{tabularx}{\linewidth}{@{}>{\bfseries\sffamily}L{34mm}Y@{}}
+    Sasaran peserta & Arsitek solusi, engineer, analis data, product owner, risk/compliance, dan pimpinan TI \\
+    Prasyarat & Literasi dasar AI dan pemahaman umum sistem informasi organisasi \\
+    Luaran & Kanvas kasus penggunaan, shortlist model awal, dan rancangan posisi sistem Agentic AI dalam arsitektur enterprise
+  \end{tabularx}
+\end{tcolorbox}
+
+AI telah bergerak dari sistem yang terutama memberi prediksi atau menghasilkan konten menuju sistem yang dapat membantu menjalankan sebuah pekerjaan. Pergeseran ini bukan semata-mata karena model bahasa menjadi lebih besar. Nilai tambah muncul ketika model ditempatkan di dalam sebuah sistem yang mempunyai tujuan, instruksi, akses alat, konteks, batas otorisasi, dan mekanisme evaluasi.
+
+Modul ini membangun fondasi konseptual sebelum peserta merancang pola agentic, tata kelola, dan implementasi OpenClaw pada modul berikutnya. Fokusnya bukan menghafal nama model, tetapi memahami bagaimana menilai sebuah sistem agentic secara utuh: \emph{apa tujuan bisnisnya, keputusan apa yang boleh diambil model, tindakan apa yang boleh dieksekusi, dan kontrol apa yang harus tetap deterministik}.
+
+Istilah agentic belum mempunyai satu definisi operasional yang seragam untuk seluruh industri. Karena itu, modul ini menggunakan definisi kerja berikut:
+
+\begin{keybox}[Definisi Kerja dalam Modul Ini]
+\textbf{Agentic AI adalah pendekatan untuk membangun sistem perangkat lunak yang menggunakan model AI dalam memilih dan menjalankan langkah menuju tujuan, berinteraksi dengan data atau tools, mengamati hasilnya, serta berhenti atau meminta bantuan sesuai batas kebijakan.} Tingkat otonominya dinilai per tindakan. Sebuah sistem dapat bersifat agentic saat melakukan riset, tetapi tetap deterministik dan memerlukan persetujuan saat mengirim pesan atau mengubah transaksi.
+
+\begin{keybox}[Konvensi Istilah]
+Dokumen ini menggunakan \textbf{Agentic AI} untuk menyebut pendekatan dan keseluruhan sistem yang menggabungkan model, orkestrasi, tools, memory, serta kontrol. Istilah \textbf{agent} tetap digunakan ketika menunjuk entitas teknis tertentu dalam OpenClaw, misalnya Agent Runtime, konfigurasi agent, agent loop, atau peran eksekusi di dalam arsitektur. Dengan demikian, \emph{agent} adalah salah satu bagian implementasi; bukan sinonim untuk keseluruhan solusi Agentic AI.
+\end{keybox}
+\end{keybox}
+
+\begin{learningbox}
+Setelah menyelesaikan modul ini, peserta mampu:
+\begin{enumerate}[label=\arabic*.]
+  \item menjelaskan hubungan AI, machine learning, deep learning, generative AI, dan agentic AI;
+  \item membedakan otomasi deterministik, chatbot berbasis LLM, asisten, dan sistem Agentic AI;
+  \item menjelaskan cara kerja konseptual LLM beserta batasannya;
+  \item membandingkan karakteristik keluarga GPT, Claude, Gemini, Llama, DeepSeek, Qwen, dan Mistral tanpa bergantung pada klaim pemasaran;
+  \item menyusun kriteria pemilihan model berdasarkan kualitas, risiko, biaya, latensi, dan kebutuhan operasional;
+  \item memetakan siklus hidup sistem Agentic AI dari identifikasi kebutuhan hingga penghentian layanan; dan
+  \item menempatkan Agentic AI secara aman dalam arsitektur sistem enterprise.
+\end{enumerate}
+\end{learningbox}
+
+Pembahasan dimulai dari masalah bisnis, dilanjutkan dengan penentuan bentuk solusi, pemilihan kandidat model, evaluasi lifecycle, serta penempatan arsitektur dan kontrol. Urutan ini mencegah model dipilih sebelum kebutuhan dan risikonya dipahami.
+
+\begin{activitybox}[Uji Pemahaman Awal]
+Pilih satu proses di organisasi Anda yang masih banyak mengandalkan e-mail, dokumen, dan koordinasi manual. Jawab tiga pertanyaan berikut:
+\begin{enumerate}
+  \item Bagian mana yang bersifat pasti dan dapat ditulis sebagai aturan?
+  \item Bagian mana yang memerlukan interpretasi bahasa atau penilaian kontekstual?
+  \item Tindakan apa yang berisiko jika dijalankan otomatis tanpa persetujuan manusia?
+\end{enumerate}
+Catat jawabannya. Kasus yang sama akan digunakan kembali pada uji pemahaman berikutnya.
+\end{activitybox}
+
+\section{Evolusi Artificial Intelligence Menuju Agentic AI}
+
+\subsection{Satu ekosistem, beberapa pendekatan}
+
+\term{Artificial Intelligence}{AI} adalah bidang payung untuk membangun sistem yang melakukan fungsi yang diasosiasikan dengan kecerdasan, seperti persepsi, pencarian, perencanaan, prediksi, dan pengambilan keputusan. Di bawah payung tersebut terdapat beragam pendekatan. \term{Machine Learning}{ML} mempelajari pola dari data; \term{Deep Learning}{DL} adalah kelompok metode ML berbasis jaringan saraf berlapis; sedangkan sistem berbasis aturan, optimasi, pencarian, dan metode probabilistik tetap relevan untuk banyak kebutuhan \cite{russell2020aima}.
+
+Hubungan istilah-istilah tersebut bukan urutan yang saling menggantikan. Sistem enterprise biasanya menggabungkannya. Sebuah agen pemroses klaim, misalnya, dapat menggunakan \textbf{Optical Character Recognition} (OCR, pengubahan gambar teks menjadi teks yang dapat diproses) dan model visi untuk membaca dokumen, LLM untuk memahami narasi, aturan deterministik untuk memvalidasi plafon, dan workflow engine untuk meminta persetujuan.
+
+\Needspace{72mm}
+Perkembangan menuju Agentic AI dapat dipahami melalui perubahan fokus pada Gambar~\ref{fig:evolusi-ai}. Diagram dibaca dari kiri ke kanan: sistem berkembang dari menjalankan aturan, mempelajari pola, menghasilkan konten, hingga mengelola rangkaian langkah dan tools. Panah menunjukkan perluasan kemampuan, bukan penggantian pendekatan sebelumnya. Dalam praktiknya, keempat pendekatan dapat hadir dalam satu solusi enterprise.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  phase/.style={draw=OCBlue,rounded corners=2mm,text width=32mm,minimum height=19mm,
+    align=center,font=\small\sffamily,fill=white,inner sep=2mm},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=OCMuted}
+]
+  \node[phase] (rules) {\textbf{Rule-Based AI}\\aturan eksplisit};
+  \node[phase,right=4mm of rules] (ml) {\textbf{ML dan DL}\\belajar pola dari data};
+  \node[phase,right=4mm of ml] (gen) {\textbf{Generative AI}\\menghasilkan konten};
+  \node[phase,right=4mm of gen,fill=OCSky] (agentic) {\textbf{Agentic AI}\\mengelola langkah\\dan tools};
+  \draw[arr] (rules) -- (ml);
+  \draw[arr] (ml) -- (gen);
+  \draw[arr] (gen) -- (agentic);
+\end{tikzpicture}
+\caption{Garis waktu konseptual perubahan fokus menuju sistem agentic}
+\label{fig:evolusi-ai}
+\sourcecaption{Sintesis penulis berdasarkan \textcite{russell2020aima}, \textcite{vaswani2017attention}, dan \textcite{yao2023react}. Diagram bukan periodisasi yang kaku.}
+\end{figure}
+
+Perubahan fokus tersebut dapat dijelaskan sebagai berikut.
+
+\begin{enumerate}
+  \item \textbf{Rule-Based AI.} Pengetahuan direpresentasikan sebagai aturan eksplisit, misalnya \texttt{IF nilai > batas THEN minta persetujuan}. Sistem ini mudah diaudit pada ruang masalah yang stabil, tetapi biaya pemeliharaan meningkat ketika jumlah pengecualian membesar.
+
+  \item \textbf{Machine Learning dan Deep Learning.} Alih-alih menulis seluruh aturan secara manual, organisasi melatih model untuk memetakan input ke prediksi berdasarkan data. Contohnya adalah skor risiko kredit, deteksi anomali, klasifikasi tiket, pengenalan suara, dan visi komputer.
+
+  \item \textbf{Generative AI.} Model menghasilkan konten baru seperti teks, kode, gambar, atau audio. Arsitektur Transformer memperkenalkan pemrosesan berbasis \emph{attention} yang menjadi fondasi banyak LLM modern \cite{vaswani2017attention}. Pada tahap ini model masih dapat berperan pasif: pengguna memberi prompt, model memberi respons.
+
+  \item \textbf{Agentic AI.} Model diberi peran dalam mengendalikan alur kerja: menafsirkan tujuan, memilih langkah, menggunakan alat, mengamati hasil, dan memutuskan apakah tugas selesai atau perlu eskalasi. Penelitian ReAct menunjukkan pola menggabungkan penalaran dan tindakan dengan observasi lingkungan \cite{yao2023react}. Dalam produksi, tingkat otonomi harus dibatasi sesuai risiko.
+\end{enumerate}
+
+\begin{keybox}[Prinsip Utama]
+\textbf{LLM bukan sistem Agentic AI.} LLM adalah salah satu komponen. Sistem Agentic AI membungkus model dengan instruksi, status tugas (\eng{state}), memory, orkestrasi, \textbf{guardrail} (pembatas teknis terhadap input, output, atau tindakan), identitas, dan \textbf{observabilitas} (kemampuan memahami kondisi sistem dari log, metrik, dan jejak eksekusi). Model yang sangat kuat tetap tidak boleh mengeksekusi transaksi penting tanpa validasi dan otorisasi dari sistem enterprise.
+\end{keybox}
+
+\subsection{Otomasi, chatbot, asisten, dan agen}
+
+Istilah \emph{agent} sering digunakan terlalu longgar. Tabel~\ref{tab:spektrum-otonomi} membantu menilai sistem berdasarkan siapa yang mengendalikan alur dan seberapa jauh sistem dapat bertindak.
+
+\begin{table}[htbp]
+\centering
+\caption{Spektrum sistem dari otomasi hingga Agentic AI}
+\label{tab:spektrum-otonomi}
+\small
+\begin{tabularx}{\textwidth}{@{}L{27mm}L{34mm}YYY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Tipe} & \color{white}\textbf{Pengendali alur} & \color{white}\textbf{Kekuatan} & \color{white}\textbf{Keterbatasan} & \color{white}\textbf{Contoh} \\
+\midrule
+Otomasi deterministik & Kode/rule engine & Konsisten, cepat, mudah diuji & Rapuh terhadap kasus ambigu atau perubahan besar & Validasi format dan perhitungan pajak \\
+\rowcolor{OCLight}
+Chatbot LLM & Pengguna; model menjawab satu atau beberapa giliran & Interaksi bahasa natural dan sintesis informasi & Tidak mengendalikan pekerjaan end-to-end & FAQ dan penyusunan draf \\
+Asisten berbantuan tool & Pengguna menyetujui langkah penting & Dapat mencari data atau menyiapkan tindakan & Masih memerlukan orkestrasi pengguna & Copilot analisis dan draf e-mail \\
+\rowcolor{OCLight}
+Agentic AI & Model mengelola sebagian workflow dalam guardrail & Menangani tujuan multi-langkah dan perubahan observasi & Risiko meningkat karena akses tools dan otonomi & Triage tiket, riset, dan rekonsiliasi terkontrol \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tidak semua proses perlu dijadikan agentic. Jika langkah, input, dan aturan bisnis telah diketahui secara lengkap, workflow deterministik biasanya lebih murah dan lebih mudah dijamin. Agen paling bermanfaat ketika pekerjaan mengandung data tidak terstruktur, variasi kasus, keputusan kontekstual, atau kebutuhan adaptasi yang sulit ditangani dengan cabang aturan yang terus bertambah.
+
+\subsection{Karakteristik inti sistem Agentic AI}
+
+Sebuah sistem agentic yang layak untuk enterprise umumnya memiliki karakteristik berikut.
+
+\begin{enumerate}
+  \item \textbf{Goal-directed.} Agen bekerja menuju kriteria selesai yang dinyatakan jelas, bukan sekadar menghasilkan teks yang terdengar meyakinkan.
+  \item \textbf{Planning dan task decomposition.} Tujuan dipecah menjadi langkah yang dapat dijalankan, dengan batas jumlah iterasi, waktu, dan anggaran.
+  \item \textbf{Tool use.} Agen dapat membaca data atau melakukan tindakan melalui fungsi/\textbf{Application Programming Interface} (API, antarmuka terstruktur antarsistem) yang memiliki skema input-output eksplisit.
+  \item \textbf{State dan memory.} Sistem mempertahankan konteks tugas, hasil tool, dan keputusan yang relevan. Penyimpanan jangka panjang harus mengikuti aturan retensi dan klasifikasi data.
+  \item \textbf{Observation dan adaptation.} Hasil tool, error, atau penolakan kebijakan menjadi masukan untuk memilih langkah berikutnya.
+  \item \textbf{Bounded autonomy.} Agen mengetahui batas otorisasi dan kapan harus berhenti, meminta persetujuan, atau menyerahkan tugas kepada manusia.
+  \item \textbf{Traceability.} Sistem menyimpan jejak keputusan yang aman: versi prompt/model, tool call, parameter, hasil, waktu, biaya, dan status persetujuan.
+\end{enumerate}
+
+\textbf{National Institute of Standards and Technology} (NIST) menyoroti kebutuhan akan keamanan, identitas, otorisasi, dan interoperabilitas ketika agen bertindak atas nama pengguna \cite{nist2026agents}. Karena itu, otonomi sebaiknya dipandang sebagai konfigurasi per tindakan, bukan label tunggal untuk seluruh aplikasi.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 5mm,
+  agentstep/.style={draw=OCBlue,rounded corners=2mm,minimum width=24mm,minimum height=12mm,
+    fill=white,align=center,font=\small\sffamily\bfseries},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=OCMuted}
+]
+  \node[agentstep,fill=OCSky] (goal) {Tujuan};
+  \node[agentstep,right=of goal] (plan) {Rencana};
+  \node[agentstep,right=of plan] (act) {Aksi / Tool};
+  \node[agentstep,right=of act] (obs) {Observasi};
+  \node[agentstep,right=of obs] (dec) {Evaluasi};
+  \draw[arr] (goal) -- (plan);
+  \draw[arr] (plan) -- (act);
+  \draw[arr] (act) -- (obs);
+  \draw[arr] (obs) -- (dec);
+  \draw[arr] (dec.south) -- ++(0,-8mm) -| node[pos=.25,below,font=\footnotesize\itshape] {belum selesai dan masih diizinkan} (plan.south);
+  \draw[arr,OCGreen] (dec.north) -- ++(0,10mm)
+    node[above,font=\footnotesize\sffamily\bfseries,text=OCGreen] {ya: selesai / eskalasi};
+\end{tikzpicture}
+\caption{Loop konseptual sistem Agentic AI yang dibatasi kebijakan}
+\label{fig:agent-loop}
+\end{figure}
+
+\subsection{Komponen minimum: model tidak bekerja sendirian}
+
+Gambar~\ref{fig:agent-loop} menggambarkan perilaku, sedangkan Tabel~\ref{tab:agent-components} menunjukkan komponen yang membuat perilaku tersebut dapat dioperasikan. Implementasi produk dapat memakai nama berbeda, tetapi tanggung jawab berikut tetap perlu terlihat.
+
+\begin{table}[htbp]
+\centering
+\caption{Komponen sistem Agentic AI dan tanggung jawabnya}
+\label{tab:agent-components}
+\small
+\begin{tabularx}{\textwidth}{@{}L{31mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Komponen} & \color{white}\textbf{Tanggung jawab} & \color{white}\textbf{Pertanyaan desain} \\
+\midrule
+Goal dan instructions & Menyatakan tujuan, ruang lingkup, prioritas, serta kondisi selesai & Apakah keberhasilan dapat diperiksa dan larangan dinyatakan eksplisit? \\
+\rowcolor{OCLight}
+Model & Menafsirkan bahasa, menghasilkan kandidat keputusan, dan memilih tool bila diizinkan & Tugas mana yang membutuhkan kemampuan probabilistik model? \\
+Orchestrator / runtime (pengendali eksekusi) & Mengelola loop, state, \textbf{retry} (percobaan ulang), \textbf{timeout} (batas waktu tunggu), anggaran, dan perpindahan langkah & Siapa yang menghentikan loop dan menangani kegagalan? \\
+\rowcolor{OCLight}
+Tools dan data & Mengambil fakta atau menimbulkan tindakan melalui kontrak terstruktur & Hak akses, validasi input, dan \textbf{side effect} (perubahan pada sistem atau dunia nyata) apa yang berlaku? \\
+Context, state, dan memory & Menyediakan informasi run aktif, status workflow, serta fakta lintas run yang disetujui & Apa yang disimpan, berapa lama, dan siapa yang boleh membacanya? \\
+\rowcolor{OCLight}
+Policy dan identity & Menegakkan otorisasi, klasifikasi data, kuota, serta kebutuhan approval & Apakah izin berasal dari identitas pengguna dan ditegakkan di luar model? \\
+Evaluation dan observability & Mengukur hasil, merekam \textbf{trajectory} (urutan tindakan dan hasil sepanjang satu eksekusi), mendeteksi pelanggaran, dan memberi bukti audit & Dapatkah tim menjelaskan mengapa run berhasil, gagal, atau dihentikan? \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Otonomi adalah keputusan per tindakan}
+
+Label \enquote{agen otonom} terlalu kasar untuk kebutuhan enterprise. Gunakan skala operasional pada Tabel~\ref{tab:autonomy-levels} untuk setiap tool atau jenis tindakan. Skala ini adalah alat desain modul, bukan standar universal.
+
+\begin{table}[htbp]
+\centering
+\caption{Skala operasional otonomi per tindakan}
+\label{tab:autonomy-levels}
+\small
+\begin{tabularx}{\textwidth}{@{}L{23mm}L{34mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Level} & \color{white}\textbf{Peran sistem} & \color{white}\textbf{Contoh} & \color{white}\textbf{Kontrol minimum} \\
+\midrule
+L0 --- Inform & Menampilkan informasi; manusia menentukan seluruh tindakan & Meringkas kebijakan & Sumber, disclaimer, dan feedback \\
+\rowcolor{OCLight}
+L1 --- Recommend & Mengusulkan keputusan atau tindakan tanpa mengeksekusi & Rekomendasi prioritas tiket & Confidence, alasan, dan reviewer \\
+L2 --- Prepare & Menyiapkan parameter/draf; manusia mengonfirmasi sebelum efek & Draf e-mail atau perubahan alamat & Preview lengkap, approval, dan validasi \\
+\rowcolor{OCLight}
+L3 --- Execute bounded & Menjalankan tindakan berisiko rendah dalam scope dan limit eksplisit & Membuat tiket atau memperbarui tag internal & \textbf{Allowlist} (daftar operasi yang diizinkan), \textbf{least privilege} (hak minimum yang diperlukan), limit, audit, dan \textbf{rollback} (mekanisme mengembalikan perubahan ke kondisi sebelumnya) \\
+L4 --- Escalating autonomy & Menangani workflow adaptif dan wajib berhenti pada kondisi berisiko/ambigu & Investigasi insiden read-only lintas tools & Policy engine, batas langkah/biaya, monitoring, \textbf{kill switch} (mekanisme penghentian cepat) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{warningbox}[Tidak Ada Otonomi Tanpa Otoritas]
+Kemampuan model memilih tindakan tidak memberi hak untuk menjalankannya. Otoritas harus berasal dari identitas, role, policy, dan persetujuan yang dapat diaudit. NIST menempatkan identity dan authorization sebagai perhatian utama ketika agen bertindak atas nama pengguna \cite{nist2026agents}.
+\end{warningbox}
+
+\section{Konsep Large Language Models}
+
+\subsection{Token, Transformer, dan prediksi token berikutnya}
+
+LLM memproses teks sebagai urutan \term{token}{token}, yaitu unit yang dapat berupa kata, bagian kata, tanda baca, atau karakter. Gambar~\ref{fig:llm-inference} menunjukkan proses \emph{inference}, yaitu saat model digunakan untuk menghasilkan respons. Diagram ini tidak menggambarkan proses pelatihan model.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  infer/.style={draw=OCBlue,rounded corners=2mm,text width=32mm,minimum height=19mm,
+    align=center,font=\small\sffamily,fill=white,inner sep=2mm},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=OCMuted},
+  loop/.style={-{Latex[length=2.4mm]},thick,dashed,draw=OCTeal}
+]
+  \node[infer,fill=OCSky] (input) {\textbf{Input dan konteks}\\instruksi, data,\\dan riwayat};
+  \node[infer,right=4mm of input] (token) {\textbf{Tokenisasi}\\teks menjadi token};
+  \node[infer,right=4mm of token] (transformer) {\textbf{Transformer}\\menilai kandidat token berikutnya};
+  \node[infer,right=4mm of transformer] (output) {\textbf{Token terpilih}\\ditambahkan ke respons};
+  \draw[arr] (input) -- (token);
+  \draw[arr] (token) -- (transformer);
+  \draw[arr] (transformer) -- (output);
+  \draw[loop] (output.south) -- ++(0,-8mm) -| node[pos=.28,below,font=\footnotesize\sffamily,text=OCTeal]
+    {tambahkan ke konteks, lalu ulangi} (transformer.south);
+\end{tikzpicture}
+\caption{Alur konseptual inference LLM autoregresif}
+\label{fig:llm-inference}
+\sourcecaption{Sintesis penulis berdasarkan arsitektur Transformer \cite{vaswani2017attention}. Alur disederhanakan untuk menjelaskan generasi token.}
+\end{figure}
+
+Input dan konteks pada diagram dapat mencakup instruksi sistem, prompt pengguna, riwayat percakapan, dokumen hasil \textbf{retrieval} (pengambilan sumber yang relevan dari indeks), definisi tool, dan hasil tool. Secara konseptual, token yang dipilih ditambahkan ke konteks, lalu siklus diulang sampai model menghasilkan penanda selesai, mencapai batas token, atau dihentikan oleh sistem. Token-token tersebut kemudian dirangkai kembali menjadi respons yang dibaca pengguna.
+
+Istilah \emph{prediksi token berikutnya} tidak berarti sistem hanya menghafal kalimat. Pada skala data, parameter, dan post-training yang besar, model dapat mempelajari pola bahasa dan representasi yang berguna untuk merangkum, mengekstraksi, menerjemahkan, membuat kode, dan mengikuti instruksi. Namun, mekanisme generasi probabilistik juga menjelaskan mengapa keluaran yang fasih tidak otomatis benar. Parameter sampling seperti temperature memengaruhi variasi keluaran, tetapi bukan ukuran keyakinan faktual yang terkalibrasi.
+
+\subsection{Dari pre-training menuju model yang mengikuti instruksi}
+
+Secara konseptual, pengembangan LLM modern melibatkan beberapa tahap.
+
+\begin{enumerate}
+  \item \textbf{Pre-training.} Model mempelajari pola umum dari korpus besar, biasanya dengan objektif prediksi token.
+  \item \textbf{Instruction tuning.} Model dilatih pada contoh instruksi dan respons agar lebih konsisten mengikuti permintaan.
+  \item \textbf{Preference alignment.} Umpan balik manusia atau data preferensi digunakan untuk meningkatkan kegunaan dan keselamatan. \textbf{Reinforcement Learning from Human Feedback} (RLHF, pembelajaran dari sinyal preferensi manusia) adalah salah satu pendekatan, bukan satu-satunya, dan tidak menjamin kebenaran faktual \cite{ouyang2022training}.
+  \item \textbf{Inference-time reasoning dan tool use.} Saat permintaan diproses, sistem dapat memberi anggaran komputasi tambahan agar model menalar sebelum menjawab, serta menyediakan akses retrieval atau tools untuk meningkatkan keberhasilan tugas. Komputasi tambahan ini disebut \emph{inference-time reasoning}; ia bukan bukti bahwa jawaban sudah benar.
+\end{enumerate}
+
+\begin{keybox}[Empat Hal yang Sering Tertukar]
+\begin{itemize}
+  \item \textbf{Reasoning tokens bukan audit trail.} Komputasi internal dapat membantu kualitas, tetapi keputusan tetap memerlukan \textbf{audit trail} (rekaman kronologis yang dapat menelusuri tindakan dan keputusan), log tool, dan validator.
+  \item \textbf{Structured output bukan kebenaran.} \textbf{JavaScript Object Notation} (JSON, format data berbasis pasangan nama--nilai) yang valid secara sintaks masih dapat berisi nilai atau keputusan yang salah.
+  \item \textbf{Tool calling bukan otorisasi.} Model dapat mengusulkan pemanggilan tool; policy engine yang menentukan apakah panggilan boleh dijalankan.
+  \item \textbf{Context window bukan knowledge base.} Kapasitas input besar tidak menyediakan kemutakhiran (\eng{freshness}), \textbf{provenance} (asal-usul dan riwayat data), kontrol akses, atau pengelolaan siklus hidup dokumen.
+\end{itemize}
+\end{keybox}
+
+\subsection{Context window bukan memory tanpa batas}
+
+\term{Context window}{jendela konteks} membatasi jumlah token yang dapat dipertimbangkan dalam satu permintaan. Konteks dapat berisi instruksi sistem, percakapan, dokumen, definisi tool, dan hasil tool. Konteks yang panjang membantu pekerjaan pada dokumen besar, tetapi menimbulkan biaya dan latensi serta tidak menjamin setiap detail digunakan dengan sama baiknya. Penelitian long-context menunjukkan performa dapat berubah menurut posisi informasi relevan di dalam konteks, sehingga klaim kapasitas token perlu dipisahkan dari kemampuan menggunakan seluruh informasi secara andal \cite{liu2024lostmiddle}.
+
+Dalam sistem enterprise, bedakan lima sumber informasi berikut.
+
+\begin{table}[htbp]
+\centering
+\caption{Perbedaan context, state, memory, knowledge base, dan system of record}
+\label{tab:information-sources}
+\small
+\begin{tabularx}{\textwidth}{@{}L{26mm}L{38mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Sumber} & \color{white}\textbf{Tujuan} & \color{white}\textbf{Contoh} & \color{white}\textbf{Catatan kritis} \\
+\midrule
+Context & Informasi yang dikirim pada request/run saat ini & Instruksi, percakapan, \textbf{tool schema} (definisi terstruktur mengenai nama, input, dan output tool), hasil tool & Terbatas kapasitas; ikut memengaruhi biaya dan latensi \\
+\rowcolor{OCLight}
+State & Status terstruktur dari workflow yang sedang berjalan & \texttt{case\_id}, langkah aktif, status approval & Harus konsisten dan dapat dipulihkan setelah kegagalan \\
+Memory & Fakta atau preferensi lintas run yang dipanggil kembali & Bahasa pilihan, keputusan yang disetujui & Memerlukan provenance, retensi, koreksi, dan hak akses \\
+\rowcolor{OCLight}
+Knowledge base & Koleksi sumber yang dicari saat dibutuhkan & Kebijakan, manual, kontrak, katalog produk & Memerlukan \textbf{ingestion} (proses memasukkan sumber ke sistem pengetahuan), indeks, \textbf{Access Control List} (ACL, daftar identitas atau peran yang boleh mengakses sumber), freshness, dan sitasi \\
+System of record & Sumber transaksi resmi dan otoritatif & \textbf{Enterprise Resource Planning} (ERP), \textbf{Customer Relationship Management} (CRM), core banking, ticketing & Tidak boleh digantikan oleh memory atau teks hasil model \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+State bisnis kritis sebaiknya berada di database atau workflow engine yang konsisten, bukan hanya di riwayat percakapan model.
+
+\subsection{Keterbatasan yang harus didesain sejak awal}
+
+Keterbatasan model menjadi masalah ketika tidak ditangani oleh komponen sistem lain. Tabel~\ref{tab:llm-limitations} menghubungkan setiap keterbatasan dengan dampak yang mungkin muncul dan kontrol rekayasa yang relevan.
+
+\begin{table}[htbp]
+\centering
+\caption{Keterbatasan LLM dan respons rekayasa sistem}
+\label{tab:llm-limitations}
+\small
+\begin{tabularx}{\textwidth}{@{}L{33mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Keterbatasan} & \color{white}\textbf{Dampak} & \color{white}\textbf{Respons rekayasa} \\
+\midrule
+Keluaran dapat tidak faktual & Informasi fiktif disajikan dengan bahasa meyakinkan & \textbf{Grounding} (pendasaran jawaban pada bukti) melalui \textbf{Retrieval-Augmented Generation} (RAG, mengambil sumber relevan sebelum menyusun jawaban), verifikasi sumber, validasi deterministik, dan human review \\
+\rowcolor{OCLight}
+Perilaku probabilistik & Keluaran dapat berubah pada input yang tampak sama & Dataset evaluasi, versi model terkunci, toleransi, dan \textbf{fallback} (jalur pengganti saat pilihan utama gagal) \\
+Konteks terbatas & Detail lama hilang atau tertutup informasi lain & Retrieval, ringkasan terstruktur, dan pengelolaan state \\
+\rowcolor{OCLight}
+Rentan pada instruksi berbahaya & Data atau tool dapat disalahgunakan & Pemisahan \textbf{trust boundary} (batas tempat tingkat kepercayaan atau kewenangan berubah), allowlist tool, least privilege, dan approval \\
+Tidak memahami otorisasi secara inheren & Model dapat menyarankan tindakan yang tidak boleh dilakukan & Policy enforcement di luar model dan propagasi identitas pengguna \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{warningbox}[Jangan Samakan Kelancaran dengan Kebenaran]
+LLM mengoptimalkan keluaran yang sesuai dengan pola dan instruksi, bukan bukti bahwa sebuah pernyataan benar. Untuk keputusan penting, tuntut sumber, validasi nilai terhadap sistem pencatat resmi (\emph{system of record}), dan tetapkan siapa yang bertanggung jawab menyetujui tindakan.
+\end{warningbox}
+
+\section{Karakteristik Berbagai Keluarga LLM}
+
+\subsection{Managed model dan open-weight model}
+
+\textbf{Managed model} adalah model yang dioperasikan penyedia dan diakses sebagai layanan, biasanya melalui API. Alternatifnya, organisasi dapat menjalankan model sendiri apabila bobotnya tersedia dan lisensinya mengizinkan. Istilah \textbf{open-weight} berarti bobot model dapat diakses berdasarkan lisensi tertentu; istilah ini tidak otomatis berarti data latih, kode pelatihan, atau seluruh proses pengembangan terbuka.
+
+Pilihan deployment memengaruhi lebih dari sekadar performa model:
+
+\begin{itemize}
+  \item API terkelola mengurangi beban infrastruktur dan mempercepat eksperimen, tetapi perlu penilaian data residency, kebijakan retensi, ketersediaan wilayah, dan ketergantungan vendor.
+  \item \textbf{Self-hosting} (menjalankan model pada infrastruktur yang dikelola organisasi) memberi kontrol lebih besar atas runtime dan jaringan, tetapi organisasi menanggung kapasitas GPU, patching, optimasi inferensi, keamanan, monitoring, serta evaluasi model.
+  \item \textbf{Model gateway} (lapisan akses bersama antara aplikasi dan penyedia model) dapat menerapkan routing, kuota, redaksi data, pencatatan, dan fallback secara konsisten.
+\end{itemize}
+
+\subsection{Profil keluarga model: bandingkan produk yang benar-benar digunakan}
+
+Nama keluarga seperti GPT, Claude, atau Gemini tidak cukup untuk keputusan teknis. Satu keluarga dapat memuat model unggulan, model efisien, model reasoning, model \textbf{multimodal} (menerima lebih dari satu jenis input, misalnya teks dan gambar), dan versi yang dihentikan. Unit evaluasi harus berupa \textbf{model ID atau snapshot} (identitas versi model pada titik tertentu), konfigurasi reasoning, \textbf{provider} (penyedia yang menjalankan layanan inferensi), region, dan tanggal pengujian yang benar-benar akan digunakan.
+
+\begin{keybox}[Istilah pada Profil Model]
+\textbf{Function calling} adalah kemampuan model mengusulkan pemanggilan fungsi dalam format terstruktur; \textbf{structured output} adalah keluaran yang harus mengikuti skema; dan \textbf{capability} berarti kemampuan fungsional yang didukung. \textbf{Tier} adalah kelas produk berdasarkan kemampuan atau biaya, sedangkan \textbf{SKU} adalah varian produk yang ditagihkan secara terpisah. \textbf{Rate limit} membatasi jumlah permintaan dalam periode tertentu, sedangkan \textbf{deprecation} adalah proses penghentian dukungan versi. Untuk model yang dijalankan sendiri, \textbf{quantization} mengurangi presisi numerik untuk menekan kebutuhan komputasi, dan \textbf{serving} adalah infrastruktur yang menyediakan model untuk inferensi. \textbf{Total Cost of Ownership} (TCO) mencakup seluruh biaya kepemilikan dan operasi, bukan hanya harga token.
+\end{keybox}
+
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{21mm}L{33mm}L{48mm}L{47mm}@{}}
+\caption{Profil keluarga LLM dan pertanyaan verifikasi enterprise}
+\label{tab:model-family-profile}\\
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Keluarga} & \color{white}\textbf{Akses / deployment} & \color{white}\textbf{Kapabilitas yang didokumentasikan} & \color{white}\textbf{Hal yang harus diverifikasi} \\
+\midrule
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\itshape Tabel \thetable\ (lanjutan)}\\
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Keluarga} & \color{white}\textbf{Akses / deployment} & \color{white}\textbf{Kapabilitas yang didokumentasikan} & \color{white}\textbf{Hal yang harus diverifikasi} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\textbf{GPT} & API terkelola OpenAI dan kanal cloud/partner yang tersedia & Model terbaru mendukung text/image input, function calling, structured outputs, serta beberapa hosted tools; tier model dibedakan untuk capability, keseimbangan biaya, dan volume \cite{openai2026models}. & Model ID/snapshot, reasoning setting, batas konteks dan output, tarif long-context, data controls, region, rate limit, dan deprecation. \\
+\rowcolor{OCLight}
+\textbf{Claude} & Claude API serta deployment yang didokumentasikan pada platform cloud & Keluarga Claude menyediakan tier capability/speed, text dan image input, tool use, structured interaction, serta pilihan context window menurut model \cite{anthropic2026models}. & Perbedaan model ID antarplatform, ketersediaan region, biaya thinking/tool/context, data policy, rate limit, dan perilaku tool use. \\
+\textbf{Gemini} & Gemini API dan ekosistem Google Cloud & Keluarga Gemini menyediakan model multimodal dengan text, image, audio, video/PDF input pada SKU tertentu; function calling, structured outputs, thinking, dan grounding bergantung model \cite{google2026gemini,google2026gemini31}. & Status stable/preview per SKU, modality yang benar-benar didukung, biaya per jenis input, region, quota, grounding charges, dan perubahan alias. \\
+\rowcolor{OCLight}
+\textbf{Llama} & Open-weight; self-hosted atau melalui penyedia inference sesuai lisensi & Llama 4 menyediakan varian multimodal dan long-context; model card menyebut Bahasa Indonesia sebagai salah satu bahasa yang didukung \cite{meta2025llama4}. & Llama Community License, acceptable use, hardware/quantization, keamanan serving, kualitas model turunan, patching, dan total biaya operasi. \\
+\textbf{DeepSeek} & API resmi dengan format kompatibel OpenAI/Anthropic; opsi bobot bergantung rilis & DeepSeek V4 mendukung thinking/non-thinking, JSON output, tool calls, dan context panjang pada layanan resminya \cite{deepseek2026v4,deepseek2026pricing}. & Model/version yang dilayani, lokasi dan kebijakan data, concurrency, cache isolation, kestabilan tool call, serta perubahan alias dan tarif. \\
+\rowcolor{OCLight}
+\textbf{Qwen} & Open-weight dan API melalui ekosistem Alibaba; opsi ukuran model beragam & Rilis Qwen3.6 mendokumentasikan model terbuka berlisensi Apache~2.0, dukungan deployment lokal, multimodal pada varian tertentu, serta adaptive tool use \cite{qwen2026qwen36}. & Model card per ukuran, kecukupan hardware, quantization, kualitas Bahasa Indonesia, integrasi tool, provenance model turunan, dan keamanan serving. \\
+\textbf{Mistral} & API terkelola; weights tersedia pada model tertentu & Mistral Small 4 menggabungkan instruct, reasoning, coding, function calling, structured outputs, dan document Q\&A; weights-nya berlisensi Apache~2.0 \cite{mistral2026small4}. & Perbedaan API vs self-host, kebutuhan GPU, context efektif, kualitas multimodal/dokumen, rate limit, serta TCO operasi. \\
+\end{longtable}}
+
+\begin{keybox}[Family, Model, Provider, dan Route adalah Objek Berbeda]
+\textbf{Family} adalah kelompok produk; \textbf{model ID/snapshot} menunjuk versi perilaku; \textbf{provider} menjalankan inference; dan \textbf{route} seperti slug OpenRouter memilih model/provider melalui gateway. Catat keempatnya pada log evaluasi agar hasil dapat direproduksi.
+\end{keybox}
+
+\subsection{Shortlist kandidat model yang tersedia melalui OpenRouter}
+
+OpenRouter menyediakan peringkat dinamis berbasis \textbf{benchmark} (serangkaian tugas uji standar) dan data penggunaan. Daftar tersebut berguna untuk menemukan kandidat yang tersedia, tetapi bukan bukti bahwa satu model pasti unggul pada pekerjaan organisasi \cite{openrouter2026rankings}. Untuk membuat perbandingan biaya yang cukup setara, Tabel~\ref{tab:model-families} menyaring model yang tersedia di OpenRouter \cite{openrouter2026luna,openrouter2026gemini31,openrouter2026deepseekv4,openrouter2026mistralsmall4} dengan kriteria berikut:
+
+\begin{itemize}
+  \item model general-purpose untuk teks yang mendukung function/tool calling atau workflow agent;
+  \item harga API resmi vendor paling banyak USD~0,25 per satu juta token input dan USD~1,50 per satu juta token output; dan
+  \item dokumentasi primer mengenai harga, context window, serta profil kapabilitas dapat diverifikasi pada 7 Agustus 2026.
+\end{itemize}
+
+Harga pada tabel adalah \textbf{harga API standar dari vendor model}, bukan harga efektif OpenRouter, harga batch, atau biaya self-hosting. Dengan demikian, angka antarbaris mempunyai dasar yang konsisten. Slug OpenRouter adalah identifier routing dan tidak selalu identik dengan ID snapshot pada API vendor. Kolom kapabilitas merangkum positioning dan fitur yang dinyatakan vendor; klaim tersebut belum menjadi perbandingan head-to-head dan tetap harus diuji dengan \textbf{golden dataset} (kumpulan contoh input dan jawaban/kriteria acuan yang telah diverifikasi organisasi).
+
+\begin{table}[htbp]
+\centering
+\caption{Kandidat model pada tier biaya serupa (snapshot 7 Agustus 2026)}
+\label{tab:model-families}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}L{34mm}L{29mm}L{55mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Model dan slug OpenRouter} & \color{white}\textbf{Harga resmi input/output} & \color{white}\textbf{Kapabilitas terdokumentasi} & \color{white}\textbf{Yang perlu diuji} \\
+\midrule
+\textbf{GPT-5.6 Luna}\\[-1mm]
+\nolinkurl{openai/gpt-5.6-luna}
+& USD~0,20 / USD~1,20; cached input USD~0,02 per 1M token
+& Context 1,05M, output 128K, input teks/gambar, reasoning, function calling, structured output, dan tools \cite{openai2026gpt56luna}.
+& Bahasa Indonesia, latensi, tool call, serta pengali harga untuk input di atas 272K. \\
+\rowcolor{OCLight}
+\textbf{Gemini 3.1 Flash-Lite}\\[-1mm]
+\nolinkurl{google/gemini-3.1-flash-lite}
+& USD~0,25 / USD~1,50 per 1M token; audio USD~0,50
+& Input 1M, output 64K, multimodal, configurable thinking, structured output, dan tools \cite{google2026gemini31}.
+& Model ID, lifecycle, kualitas tugas, dan konsistensi alias/provider. \\
+\textbf{DeepSeek V4 Flash}\\[-1mm]
+\nolinkurl{deepseek/deepseek-v4-flash}
+& Cache miss USD~0,14 / output USD~0,28; cache hit USD~0,0028
+& Context 1M, output 384K, thinking/non-thinking, JSON output, dan tool calls \cite{deepseek2026v4,deepseek2026pricing}.
+& Versi/provider aktual, cache isolation, concurrency, bahasa, dan tool call. \\
+\rowcolor{OCLight}
+\textbf{Mistral Small 4}\\[-1mm]
+\nolinkurl{mistralai/mistral-small-2603}
+& USD~0,15 / USD~0,60 per 1M token
+& Context 256K, instruct/reasoning/coding, function calling, structured output, dan weights Apache~2.0 \cite{mistral2026small4}.
+& Kualitas dokumen, kebutuhan GPU, keamanan serving, dan total biaya self-hosting. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{keybox}[Batas Klaim Performa Sebanding]
+Tabel~\ref{tab:model-families} menunjukkan kandidat dalam rentang harga yang berdekatan; tabel tersebut tidak menyatakan bahwa kualitasnya setara. Performa baru boleh disebut sebanding setelah seluruh kandidat menjalankan golden dataset, konfigurasi tool, format keluaran, serta batas reasoning yang sama. Laporkan sekurangnya tingkat keberhasilan tugas, keberhasilan tool call, pelanggaran kebijakan, latensi p50/p95, dan biaya per tugas berhasil. Sebelum bukti tersebut tersedia, gunakan istilah \emph{kandidat}, bukan \emph{model dengan performa setara}.
+\end{keybox}
+
+\begin{warningbox}[Catatan Promo GPT-5.6 Luna]
+Pada snapshot 7 Agustus 2026, route OpenRouter menampilkan promo 50\% dengan harga USD~0,10/0,60 per satu juta token input/output \cite{openrouter2026luna}. Dokumentasi API resmi OpenAI menampilkan tarif standar USD~0,20/1,20 \cite{openai2026gpt56luna}. Ini adalah kanal harga berbeda. Karena itu, tabel memakai harga API resmi vendor sebagai baseline yang konsisten; saat membeli melalui gateway, simpan provider, harga efektif, dan masa berlaku promonya.
+\end{warningbox}
+
+Claude tetap relevan untuk evaluasi enterprise \cite{anthropic2026models}, sedangkan Llama dan Qwen tetap relevan ketika kontrol deployment atau open-weight menjadi kebutuhan utama \cite{meta2025llama4,qwen2026qwen36}. Ketiganya tidak dipaksakan masuk ke tabel biaya rendah ini: kandidat harus memenuhi band harga yang sama dan mempunyai tarif API vendor primer yang dapat dibandingkan secara langsung. Untuk open-weight, lakukan perbandingan terpisah menggunakan total cost of ownership, termasuk GPU, serving, patching, observability, dan tenaga operasi.
+
+\subsection{Membandingkan biaya pada contoh tugas yang sama}
+
+Harga per juta token sulit dipakai langsung untuk keputusan. Agar perbandingan lebih bermakna, gunakan volume pekerjaan yang sama untuk seluruh kandidat. Tabel~\ref{tab:cost-example} memakai contoh satu tugas dengan 10.000 token input dan 2.000 token output, tanpa cache atau tool berbayar. Angka tersebut hanya memperlihatkan perbandingan awal, bukan proyeksi biaya produksi.
+
+\begin{table}[htbp]
+\centering
+\caption{Contoh normalisasi biaya model untuk workload yang sama}
+\label{tab:cost-example}
+\small
+\begin{tabularx}{\textwidth}{@{}L{39mm}L{31mm}L{34mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Model} & \color{white}\textbf{Biaya input} & \color{white}\textbf{Biaya output} & \color{white}\textbf{Total per tugas} \\
+\midrule
+GPT-5.6 Luna & USD~0,0020 & USD~0,0024 & \textbf{USD~0,00440} \\
+\rowcolor{OCLight}
+Gemini 3.1 Flash-Lite & USD~0,0025 & USD~0,0030 & \textbf{USD~0,00550} \\
+DeepSeek V4 Flash & USD~0,0014 & USD~0,00056 & \textbf{USD~0,00196} \\
+\rowcolor{OCLight}
+Mistral Small 4 & USD~0,0015 & USD~0,0012 & \textbf{USD~0,00270} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Dalam pilot, gantikan asumsi tersebut dengan jumlah token rata-rata dari sampel tugas nyata. Tambahkan biaya reasoning, cache, tool, retrieval, storage, observability, retry, dan human review. Karena itu, model termurah per token belum tentu menghasilkan biaya terendah per tugas yang berhasil.
+
+\begin{keybox}[Tidak Ada Model Terbaik untuk Semua Tugas]
+Pemenang benchmark publik belum tentu memberi tingkat keberhasilan terbaik pada dokumen, bahasa, tool, kebijakan, dan pola error organisasi Anda. Keputusan model harus ditentukan melalui eval yang mewakili tugas nyata, termasuk kasus normal, edge case, dan input \textbf{adversarial} (input yang sengaja dirancang untuk memicu kegagalan atau pelanggaran).
+\end{keybox}
+
+\subsection{Cara membaca klaim model secara kritis}
+
+Saat membaca model card atau halaman produk, periksa setidaknya hal berikut:
+
+\begin{enumerate}
+  \item \textbf{Status rilis:} stable, preview, experimental, atau deprecated.
+  \item \textbf{Objek yang diuji:} base model, instruct model, reasoning mode, atau sistem dengan tools.
+  \item \textbf{Kondisi benchmark:} jumlah contoh, prompt, bahasa, sampling, tool, dan evaluator.
+  \item \textbf{Metrik operasional:} keberhasilan tugas end-to-end, bukan hanya skor jawaban tunggal.
+  \item \textbf{Model card dan lisensi:} intended use, keterbatasan, bahasa yang diuji, hak komersial, dan kewajiban atribusi. Model card membantu mendokumentasikan konteks penggunaan dan batas evaluasi, bukan sekadar skor agregat \cite{mitchell2019modelcards}.
+  \item \textbf{Tanggal pengukuran:} harga, alias, context window, dan ketersediaan dapat berubah.
+\end{enumerate}
+
+\section{Pertimbangan Pemilihan Model untuk Organisasi}
+
+\subsection{Mulai dari tugas, risiko, dan target layanan}
+
+Pemilihan model sebaiknya dimulai dari unit pekerjaan yang dapat diuji. Pernyataan ``model harus pintar'' terlalu abstrak. Spesifikasi yang lebih operasional, misalnya: ``mengekstrak 12 field dari kontrak berbahasa Indonesia dengan akurasi field minimal 98\%, latensi \textbf{p95} (95 persen permintaan selesai tidak lebih lambat dari nilai ini) di bawah 8 detik, dan tanpa mengirim data keluar wilayah yang disetujui''.
+
+Setelah tugas dinyatakan jelas, gunakan Tabel~\ref{tab:model-criteria} untuk menentukan bukti yang harus dikumpulkan selama evaluasi. Tidak semua dimensi perlu diberi bobot; beberapa di antaranya merupakan persyaratan yang wajib dipenuhi.
+
+\begin{table}[htbp]
+\centering
+\caption{Dimensi evaluasi model untuk kebutuhan enterprise}
+\label{tab:model-criteria}
+\small
+\begin{tabularx}{\textwidth}{@{}L{32mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Dimensi} & \color{white}\textbf{Pertanyaan keputusan} & \color{white}\textbf{Contoh bukti} \\
+\midrule
+Kualitas tugas & Apakah keluaran benar, lengkap, relevan, dan sesuai format? & Golden dataset, exact match, \textbf{rubrik} (kriteria penilaian terstruktur), human review \\
+\rowcolor{OCLight}
+Tool use & Apakah model memilih tool dan argumen yang tepat serta berhenti pada kondisi benar? & Task success, invalid call rate, jumlah langkah, recovery rate \\
+Keamanan dan privasi & Data apa yang keluar, disimpan, atau digunakan kembali? & \textbf{Data Processing Agreement} (DPA, perjanjian pengolahan data), arsitektur aliran data, \textbf{threat model} (pemetaan aset, ancaman, dan mitigasi), audit vendor \\
+\rowcolor{OCLight}
+Compliance dan legal & Apakah lokasi pemrosesan, lisensi, dan penggunaan memenuhi kebijakan? & Legal review, model card, daftar subprocessor, kontrol residency \\
+Latensi dan throughput & Apakah target pengalaman pengguna dan beban puncak tercapai? & p50/p95/p99 latency, tokens/s, request/minute \\
+\rowcolor{OCLight}
+Biaya total & Berapa biaya untuk satu tugas yang berhasil? & Token, cache, tool, storage, observability, GPU, dan tenaga operasi \\
+Operabilitas & Dapatkah versi, fallback, perubahan, dan insiden dikelola? & \textbf{Service Level Agreement} (SLA, komitmen layanan antara penyedia dan pelanggan), deprecation policy, pinned version, rollback, monitoring \\
+\rowcolor{OCLight}
+Portabilitas & Seberapa sulit berpindah model atau penyedia? & Abstraction layer, test suite lintas model, format tool standar \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Proses pemilihan yang dapat dipertanggungjawabkan}
+
+Tabel~\ref{tab:model-criteria} berfungsi sebagai daftar bukti yang perlu dikumpulkan, bukan sebagai rumus untuk mencari pemenang. Kandidat yang melanggar persyaratan wajib---misalnya lokasi pemrosesan data atau dukungan tool yang dibutuhkan---tidak perlu dilanjutkan meskipun skor benchmark-nya tinggi.
+
+Gunakan proses sederhana berikut:
+
+\begin{enumerate}
+  \item \textbf{Definisikan tugas dan batas risiko.} Nyatakan input, output, pengguna, frekuensi, data sensitif, tindakan yang diizinkan, dan kegagalan yang tidak dapat diterima.
+  \item \textbf{Saring berdasarkan persyaratan wajib.} Periksa keamanan, privasi, legal, lokasi pemrosesan, modality, context, dan kemampuan tool. Catat alasan kandidat dilanjutkan atau dihentikan.
+  \item \textbf{Uji pada contoh kerja yang representatif.} Gunakan kasus normal, data kosong, format buruk, konflik informasi, dan misuse case. Samakan prompt, tool schema, \textbf{corpus} (koleksi dokumen yang menjadi sumber pengetahuan) retrieval, batas langkah, dan metode penilaian.
+  \item \textbf{Bandingkan hasil yang benar-benar penting.} Utamakan keberhasilan tugas, pelanggaran kebijakan, latensi, dan biaya per tugas berhasil. Dokumentasi OpenAI juga menganjurkan menetapkan baseline dengan eval sebelum mengoptimalkan biaya dan latensi \cite{openai2026guidance}.
+  \item \textbf{Lakukan pilot terbatas.} Jalankan dengan data dan pengguna terbatas, pantau kegagalan, lalu putuskan untuk melanjutkan, memperbaiki, atau menghentikan eksperimen.
+\end{enumerate}
+
+\begin{keybox}[Contoh Penggunaan]
+Jika organisasi mewajibkan data diproses di wilayah tertentu, kandidat yang tidak menyediakan region tersebut langsung dihentikan. Kandidat yang tersisa kemudian diuji pada dokumen dan bahasa organisasi. Dengan urutan ini, keputusan tidak tertutup oleh rata-rata skor yang tampak tinggi tetapi mengabaikan kebutuhan wajib.
+\end{keybox}
+
+\subsection{Kapan routing dan fallback diperlukan}
+
+Gunakan satu model terlebih dahulu agar sistem mudah diuji. Tambahkan routing hanya jika hasil evaluasi menunjukkan kebutuhan yang jelas, misalnya model efisien cukup untuk klasifikasi rutin sedangkan model lebih kuat diperlukan untuk kasus ambigu, atau data tertentu wajib diproses melalui deployment privat.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  router/.style={draw=OCBlue,rounded corners=2mm,text width=43mm,minimum height=22mm,
+    align=center,font=\small\sffamily,fill=OCSky,very thick,inner sep=2mm},
+  target/.style={draw=OCBlue,rounded corners=2mm,text width=54mm,minimum height=16mm,
+    align=center,font=\small\sffamily,fill=white,inner sep=2mm},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=OCMuted}
+]
+  \node[router] (policy) {\textbf{Kebijakan routing}\\aturan eksplisit untuk\\tugas, risiko, dan\\klasifikasi data};
+  \node[target,right=25mm of policy,yshift=22mm] (efficient) {\textbf{Model efisien}\\tugas rutin berisiko rendah};
+  \node[target,right=25mm of policy] (capable) {\textbf{Model lebih kapabel}\\kasus kompleks atau ambigu};
+  \node[target,right=25mm of policy,yshift=-22mm] (private) {\textbf{Deployment privat}\\data dengan batas pemrosesan};
+  \draw[arr] (policy.east) -- (efficient.west);
+  \draw[arr] (policy.east) -- (capable.west);
+  \draw[arr] (policy.east) -- (private.west);
+\end{tikzpicture}
+\caption{Routing model berdasarkan kebutuhan tugas dan kebijakan data}
+\label{fig:model-routing}
+\sourcecaption{Sintesis penulis. Router adalah aturan pada aplikasi atau gateway; model tidak menentukan sendiri batas otorisasinya.}
+\end{figure}
+
+Pada Gambar~\ref{fig:model-routing}, router bukan LLM yang bebas memilih penyedia. Router adalah kebijakan pada aplikasi atau model gateway yang membaca atribut yang telah disetujui, seperti jenis tugas, tingkat risiko, klasifikasi data, region, dan status layanan. Keputusan rute harus eksplisit dan tercatat agar dapat diuji serta diaudit.
+
+Fallback juga harus diuji sebagai perilaku sistem, bukan sekadar sebagai pengganti API. Dua model dapat berbeda dalam pemilihan tool, JSON schema, bahasa, panjang respons, atau interpretasi instruksi. Jalankan \textbf{regression test} (pengujian ulang untuk memastikan perubahan tidak merusak perilaku yang sebelumnya benar) setiap kali model, prompt, tool, atau retrieval berubah.
+
+\begin{activitybox}[Uji Pemahaman --- Matriks Pemilihan Model]
+Gunakan kasus pada uji pemahaman awal, lalu tentukan secara mandiri:
+\begin{enumerate}
+  \item tiga metrik kualitas yang dapat diukur;
+  \item dua batas keamanan/privasi;
+  \item target latensi dan biaya per tugas berhasil;
+  \item dua kandidat model dengan alasan memasukkannya ke shortlist; dan
+  \item satu kondisi yang otomatis menggugurkan kandidat.
+\end{enumerate}
+Jangan memilih pemenang hanya dari tabel model. Tuliskan bukti apa yang masih harus dikumpulkan melalui proof of concept.
+\end{activitybox}
+
+\Needspace{90mm}
+\section{Siklus Hidup Sistem Agentic AI}
+
+Sistem Agentic AI perlu diperlakukan sebagai produk perangkat lunak yang perilakunya sebagian ditentukan oleh komponen probabilistik. Siklus hidupnya menggabungkan praktik product management, software engineering, data/ML engineering, security, risk management, dan operasi. \textbf{NIST AI Risk Management Framework} (AI RMF, kerangka manajemen risiko AI) menempatkan manajemen risiko sebagai aktivitas berkelanjutan sepanjang siklus hidup melalui fungsi Govern, Map, Measure, dan Manage \cite{nist2023airmf}.
+
+Dalam operasi, \textbf{drift} adalah pergeseran data, penggunaan, atau kualitas dari kondisi yang diuji. \textbf{Decommissioning} adalah proses terkontrol untuk menghentikan layanan, mencabut akses, memigrasikan ketergantungan, dan menangani data yang tersisa. Kedua kondisi ini membuat siklus hidup perlu mempunyai jalur kembali dan jalur penghentian.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  life/.style={draw=OCBlue,rounded corners=2mm,text width=30mm,minimum height=20mm,
+    align=center,font=\small\sffamily,fill=white,inner sep=1.5mm},
+  gate/.style={diamond,aspect=1.8,draw=OCGold,fill=yellow!12,align=center,
+    font=\small\sffamily\bfseries,inner sep=1.2mm},
+  control/.style={draw=OCGold,rounded corners=2mm,text width=145mm,minimum height=9mm,
+    align=center,font=\footnotesize\sffamily,fill=yellow!12,inner sep=1.5mm},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=OCMuted},
+  feedback/.style={-{Latex[length=2.4mm]},thick,dashed,draw=OCTeal},
+  feedbackline/.style={thick,dashed,draw=OCTeal}
+]
+  \node[life,fill=OCSky] (scope) {\textbf{1. Scope}\\masalah, nilai, risiko};
+  \node[life,right=4mm of scope] (design) {\textbf{2. Design}\\arsitektur dan kontrol};
+  \node[life,right=4mm of design] (develop) {\textbf{3. Develop}\\implementasi dan tes};
+  \node[life,right=4mm of develop] (evaluate) {\textbf{4. Evaluate}\\kualitas dan keselamatan};
+  \node[life,below=34mm of develop] (deploy) {\textbf{5. Deploy}\\rilis bertahap};
+  \node[life,left=4mm of deploy,fill=OCSky] (operate) {\textbf{6. Operate \& Monitor}\\hasil, drift, insiden};
+  \node[life,left=4mm of operate] (retire) {\textbf{7. Retire}\\migrasi, cabut akses,\\retensi dan arsip};
+  \node[gate,right=7mm of deploy] (decision) {Go?};
+  \node[above=2mm of decision,font=\scriptsize\sffamily\bfseries,text=OCInk]
+    {Deployment decision};
+
+  \draw[arr] (scope) -- (design);
+  \draw[arr] (design) -- (develop);
+  \draw[arr] (develop) -- (evaluate);
+  \draw[arr] (evaluate.east) -- ++(4mm,0) |- (decision.east);
+  \draw[arr] (decision.west) -- node[above,font=\scriptsize\sffamily] {Go} (deploy.east);
+  \draw[arr] (deploy) -- (operate);
+
+  \coordinate (fbDesign) at ($(design.south)+(0,-8mm)$);
+  \coordinate (fbDevelop) at ($(develop.south)+(0,-8mm)$);
+  \coordinate (fbEvaluate) at ($(evaluate.south)+(0,-8mm)$);
+  \draw[feedbackline] (operate.north) -- ++(0,5mm) -| (fbDesign);
+  \draw[feedbackline] (fbDesign) -- (fbEvaluate);
+  \draw[feedback] (fbDesign) -- (design.south);
+  \draw[feedback] (fbDevelop) -- (develop.south);
+  \draw[feedback] (fbEvaluate) -- (evaluate.south);
+  \draw[feedback] (decision.north) -- node[right,font=\scriptsize\sffamily,text=OCTeal] {Revise} (fbEvaluate);
+  \node[font=\scriptsize\sffamily,text=OCTeal,fill=white,inner sep=1pt]
+    at ($(fbDesign)!0.5!(fbEvaluate)$) {perubahan, drift, atau insiden};
+  \draw[arr] (decision.south) -- ++(0,-5mm)
+    node[below,font=\scriptsize\sffamily,text=OCMuted] {No-Go: hentikan inisiatif};
+  \draw[arr] (operate.south) -- ++(0,-7mm) -|
+    node[pos=.25,below,font=\scriptsize\sffamily,text=OCMuted] {jika decommission} (retire.south);
+
+  \coordinate (diagramcenter) at ($(design)!0.5!(develop)$);
+  \node[control,below=82mm of diagramcenter] (governance) {
+    \textbf{Lintas seluruh tahap:} governance, security, risk, compliance, data, identity, dan audit};
+\end{tikzpicture}
+\caption{Siklus hidup sistem Agentic AI dengan decision gate, feedback, dan kontrol lintas tahap}
+\label{fig:agent-lifecycle}
+\sourcecaption{Sintesis penulis berdasarkan NIST AI Risk Management Framework \cite{nist2023airmf}. Garis putus-putus menunjukkan jalur perubahan; Retire hanya dijalankan setelah keputusan decommissioning.}
+\end{figure}
+
+Gambar~\ref{fig:agent-lifecycle} menunjukkan alur keputusan, bukan proses satu arah yang kaku. Setelah evaluasi, hanya hasil \emph{Go} yang dilanjutkan ke deployment; \emph{Revise} mengembalikan pekerjaan ke tahap yang relevan, sedangkan \emph{No-Go} menghentikan inisiatif sebelum produksi. Setelah deployment, operasi dapat berlanjut, atau perubahan kebutuhan, drift, dan insiden dapat mengembalikan sistem ke Design, Develop, atau Evaluate. \emph{Retire} hanya dipilih melalui keputusan decommissioning yang terkontrol.
+
+Pita di bagian bawah menegaskan bahwa governance, security, risk, compliance, data, identity, dan audit tidak menjadi satu tahap terpisah. Seluruh kontrol tersebut berlaku sejak scope hingga retirement. NIST AI RMF juga tidak menetapkan Govern, Map, Measure, dan Manage sebagai urutan checklist; fungsi tersebut diterapkan secara berulang sepanjang lifecycle \cite{nist2023airmf}.
+
+Tabel~\ref{tab:lifecycle-gates} menerjemahkan alur tersebut menjadi checklist. Beberapa istilah artefak yang digunakan adalah: \textbf{Key Performance Indicator} (KPI, ukuran keberhasilan utama), \textbf{RACI} (matriks peran Responsible, Accountable, Consulted, dan Informed), \textbf{happy path} (alur normal yang diharapkan berhasil), \textbf{error path} (alur ketika input atau komponen gagal), \textbf{mock} (pengganti terkontrol untuk komponen saat pengujian), dan \textbf{tracing} (penelusuran satu eksekusi melintasi komponen). \textbf{Secret management} mengelola penyimpanan serta rotasi kredensial; \textbf{runbook} berisi prosedur operasi dan penanganan gangguan; sedangkan \textbf{Service Level Objective} (SLO) adalah target layanan internal yang terukur. Setiap tahap mempunyai aktivitas utama dan bukti yang harus tersedia sebelum sistem dilanjutkan.
+
+\begin{longtable}{@{}L{24mm}L{52mm}L{55mm}@{}}
+\caption{Aktivitas dan keluaran pada setiap tahap siklus hidup sistem Agentic AI}
+\label{tab:lifecycle-gates}\\
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Tahap} & \color{white}\textbf{Aktivitas utama} & \color{white}\textbf{Artefak / exit criteria} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\itshape Tabel \thetable\ (lanjutan)}\\
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Tahap} & \color{white}\textbf{Aktivitas utama} & \color{white}\textbf{Artefak / exit criteria} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+Discover dan scope & Validasi masalah, pemilik proses, nilai, alternatif non-AI, pengguna terdampak, dan risiko kegagalan. & Problem statement, KPI, RACI, klasifikasi risiko, keputusan build/buy/no-build. \\
+\rowcolor{OCLight}
+Design & Rancang agent pattern, tools, data flow, prompt, memory, approval, identity, dan trust boundary. & Diagram arsitektur, threat model, tool contract, data classification, acceptance criteria. \\
+Develop & Implementasikan happy path dan error path, mocks, policy enforcement, tracing, dan secret management. & Kode terversi, unit/integration test, prompt registry, konfigurasi lingkungan. \\
+\rowcolor{OCLight}
+Evaluate & Uji kualitas, keselamatan, robustness, tool use, biaya, dan latensi pada normal/edge/adversarial cases. & Laporan eval, residual risk, sign-off pemilik kontrol, known limitations, dan keputusan Go/Revise/No-Go. \\
+Deploy & Rilis bertahap ke staging/pilot/produksi; konfigurasi kuota, approval, rollback, dan kill switch. & Runbook, release record, dashboard, alert, SLA/SLO, rencana rollback. \\
+\rowcolor{OCLight}
+Operate dan monitor & Operasikan layanan; pantau task success, error tool, drift, insiden, feedback, biaya, serta perubahan model/vendor. & Review berkala, dataset baru dari insiden, keputusan continue/revise/rollback/decommission. \\
+Retire & Migrasikan workflow dan dependensi, cabut kredensial, komunikasikan penghentian, serta terapkan retensi/penghapusan data. & Bukti decommissioning, arsip audit, komunikasi pengguna, dan lessons learned. \\
+\end{longtable}
+
+\subsection{Metrik yang mencerminkan hasil bisnis}
+
+Metrik token dan latency penting, tetapi tidak cukup. Gunakan hierarki metrik:
+
+\begin{itemize}
+  \item \textbf{Business outcome:} waktu penyelesaian kasus, biaya proses, conversion, atau pengurangan backlog;
+  \item \textbf{Task outcome:} persentase tugas selesai benar, persentase eskalasi yang tepat, dan rework;
+  \item \textbf{Agent behavior:} tool selection accuracy, invalid arguments, jumlah langkah, loop rate, dan policy violation;
+  \item \textbf{Model quality:} factuality, extraction accuracy, rubric score, dan format compliance;
+  \item \textbf{Operations:} availability, p95 latency, biaya per tugas berhasil, error rate, serta penggunaan kuota.
+\end{itemize}
+
+\begin{keybox}[Biaya per Tugas Berhasil]
+Harga per juta token tidak menggambarkan ekonomi sistem. Gunakan metrik \emph{total cost per successful task}: token input/output, reasoning, caching, tool call, pencarian, storage, observability, biaya infrastruktur, human review, dan biaya retry dibagi jumlah tugas yang benar-benar memenuhi acceptance criteria.
+\end{keybox}
+
+\section{Posisi Agentic AI dalam Arsitektur Sistem Enterprise}
+
+Sistem Agentic AI umumnya berperan sebagai lapisan orkestrasi di antara kanal pengguna, model, data, dan layanan bisnis. Sistem tersebut bukan pengganti API gateway, identity provider, database transaksi, atau workflow engine. Setiap komponen tetap memegang tanggung jawab kontrol yang paling tepat. Pada gambar berikut, \textbf{Model Context Protocol} (MCP) adalah protokol untuk menghubungkan aplikasi AI dengan tool atau sumber konteks, sedangkan \textbf{incident response} adalah proses terstruktur untuk mendeteksi, membatasi, memulihkan, dan mempelajari insiden.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=OCBlue,rounded corners=2mm,text width=37mm,minimum height=14mm,
+    align=center,font=\small\sffamily,fill=white},
+  core/.style={box,fill=OCSky,very thick,text width=40mm,minimum height=27mm},
+  arr/.style={<->,>=Latex,thick,draw=OCMuted}
+]
+  \node[box] (channel) {\textbf{Channels}\\Web, mobile, chat, API};
+  \node[core,right=10mm of channel] (agent) {\textbf{Agentic AI / OpenClaw}\\orkestrasi, skills,\\workflow, state, memory};
+  \node[box,above right=5mm and 13mm of agent] (model) {\textbf{Model Access}\\gateway dan LLM provider};
+  \node[box,right=13mm of agent] (knowledge) {\textbf{Knowledge \& Data}\\dokumen, RAG, warehouse};
+  \node[box,below right=5mm and 13mm of agent] (tools) {\textbf{Tools \& Business Services}\\API, MCP, ERP, CRM};
+  \node[box,below=9mm of tools,xshift=-58mm,text width=108mm,fill=yellow!12] (control) {
+    \textbf{Control Plane}\\identity, authorization, secrets, policy,\\audit, observability, dan incident response};
+  \draw[arr] (channel) -- (agent);
+  \draw[arr] (agent) -- (model);
+  \draw[arr] (agent) -- (knowledge);
+  \draw[arr] (agent) -- (tools);
+\end{tikzpicture}
+\caption{Posisi strategis Agentic AI sebagai lapisan orkestrasi enterprise}
+\label{fig:enterprise-position}
+\sourcecaption{Sintesis penulis. Panah menunjukkan pertukaran request/response; control plane berlaku pada seluruh lapisan.}
+\end{figure}
+
+\subsection{Lapisan arsitektur referensi}
+
+\begin{enumerate}
+  \item \textbf{Channel dan experience.} Web, mobile, Microsoft Teams, Slack, WhatsApp, e-mail, atau API. Lapisan ini menangani autentikasi pengguna, consent, format pesan, serta pengalaman approval.
+
+  \item \textbf{Agent orchestration.} OpenClaw mengelola instruksi, skill, workflow, state/memory, pemilihan tool, batas langkah, retry, dan handoff. Di sinilah pola agentic diterapkan, tetapi izin akhirnya tetap ditegakkan oleh sistem tujuan.
+
+  \item \textbf{Model access.} Model gateway memilih model, mengelola kredensial, kuota, redaksi data, logging, versi, fallback, dan kebijakan wilayah. Gateway mencegah setiap aplikasi membuat integrasi vendor yang tidak konsisten.
+
+  \item \textbf{Knowledge dan data.} Sumber dapat berupa knowledge base, document store, \textbf{vector database} (penyimpanan dan indeks untuk mencari representasi vektor), data warehouse, serta system of record. Retrieval harus menghormati hak akses pengguna dan klasifikasi data.
+
+  \item \textbf{Tools dan business services.} API internal, CRM, ERP, \textbf{Human Resources Information System} (HRIS, sistem informasi sumber daya manusia), ticketing, pencarian, file system, dan layanan eksternal. Tools dibagi menjadi read-only, reversible write, dan high-impact action.
+
+  \item \textbf{Control plane.} Identity, authorization, secrets management, policy engine, \textbf{Data Loss Prevention} (DLP, kontrol untuk mencegah kebocoran data sensitif), audit, observability, evaluation, cost control, dan incident response berlaku lintas lapisan.
+\end{enumerate}
+
+\begin{keybox}[Pisahkan Data, Kontrol, dan Bukti]
+\begin{itemize}
+  \item \textbf{Data path} membawa prompt, dokumen, hasil retrieval, parameter tool, dan respons.
+  \item \textbf{Control path} membawa identity, authorization decision, policy, approval, quota, timeout, dan kill switch.
+  \item \textbf{Evidence path} menyimpan versi konfigurasi, input/output yang boleh dicatat, tool call, keputusan policy, biaya, latency, dan outcome.
+\end{itemize}
+Ketiganya saling terkait tetapi tidak boleh dicampur. Menaruh instruksi keamanan di prompt hanya memengaruhi data path; enforcement tetap membutuhkan control path.
+\end{keybox}
+
+\subsection{Trust boundary dan prinsip kontrol}
+
+Diagram arsitektur menunjukkan letak komponen, sedangkan Tabel~\ref{tab:control-boundary} menjelaskan pembagian keputusan. Prinsip dasarnya: model boleh mengusulkan, tetapi sistem deterministik tetap memvalidasi izin dan dampak tindakan. \textbf{Identity and Access Management} (IAM) mengelola identitas serta akses; \textbf{Role-Based Access Control} (RBAC) memberi hak berdasarkan peran; dan \textbf{Attribute-Based Access Control} (ABAC) menilai atribut pengguna, sumber daya, tindakan, serta konteks. \textbf{Idempotency} berarti pengulangan permintaan yang sama tidak menimbulkan efek tambahan, sedangkan \textbf{circuit breaker} menghentikan panggilan sementara ketika kegagalan berulang melewati ambang.
+
+\begin{table}[htbp]
+\centering
+\caption{Prinsip pembagian tanggung jawab antara model dan sistem deterministik}
+\label{tab:control-boundary}
+\small
+\begin{tabularx}{\textwidth}{@{}L{39mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Keputusan} & \color{white}\textbf{Peran model} & \color{white}\textbf{Kontrol deterministik} \\
+\midrule
+Memilih tindakan yang relevan & Mengusulkan tool berdasarkan tujuan dan konteks & Allowlist, schema validation, rate limit, dan scope izin \\
+\rowcolor{OCLight}
+Menentukan pengguna boleh melihat data & Tidak dipercaya sebagai sumber otorisasi & IAM, RBAC/ABAC, row-level security, dan propagasi identity \\
+Mengeksekusi pembayaran/penghapusan & Menyiapkan intent dan parameter & Approval, policy engine, transaction limit, idempotency, dan audit \\
+\rowcolor{OCLight}
+Menilai informasi cukup & Mengidentifikasi kekurangan dan meminta data & Required-field validation dan aturan kelengkapan \\
+Menangani error & Menafsirkan error dan mengusulkan pemulihan & Retry policy, circuit breaker, timeout, serta batas langkah/biaya \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tiga prinsip yang perlu dipertahankan adalah:
+
+\begin{enumerate}
+  \item \textbf{Least privilege:} setiap agen dan tool memperoleh hak minimum, dengan kredensial terpisah per lingkungan dan tujuan.
+  \item \textbf{Verify before effect:} output model divalidasi sebelum menimbulkan perubahan dunia nyata. Tindakan berisiko tinggi membutuhkan approval eksplisit.
+  \item \textbf{Assume model input is untrusted:} prompt pengguna, dokumen retrieval, halaman web, dan hasil tool dapat mengandung instruksi yang berkonflik atau berbahaya.
+\end{enumerate}
+
+\subsection{Contoh aliran: Market Update Agent}
+
+Sebagai pengantar capstone pada Modul 8, bayangkan agen yang membuat market update harian.
+
+\begin{enumerate}
+  \item Scheduler membuat job dengan \texttt{run\_id} dan daftar pasar yang disetujui.
+  \item Agen memanggil tool data pasar dan sumber berita yang telah di-allowlist.
+  \item Data mentah disimpan bersama timestamp, asal, dan status lisensinya.
+  \item Model menyusun analisis dengan sitasi yang merujuk ke bukti yang benar-benar diambil.
+  \item Validator memeriksa kelengkapan angka, tanggal, mata uang, tautan sumber, dan larangan rekomendasi investasi jika bukan cakupan layanan.
+  \item Untuk distribusi eksternal, approver manusia meninjau ringkasan dan memilih kanal.
+  \item Connector mengirim melalui WhatsApp/Telegram/e-mail dengan kredensial terpisah; status pengiriman dicatat.
+\end{enumerate}
+
+Dalam aliran ini, model berperan besar pada interpretasi dan sintesis, tetapi scheduler, izin sumber, validasi angka, approval, distribusi, dan audit tetap dikelola oleh komponen deterministik.
+
+\begin{activitybox}[Uji Pemahaman --- Peta Arsitektur dan Batas Otonomi]
+Kembali ke kasus organisasi Anda. Buat sketsa yang memuat: channel, OpenClaw/agent runtime, model, tiga sumber data, tiga tools, identity provider, approval, serta observability. Kemudian klasifikasikan setiap tool:
+\begin{itemize}
+  \item \pill{Read-only} tidak mengubah data;
+  \item \pill{Reversible write} perubahan dapat dibatalkan; atau
+  \item \pill{High impact} berdampak finansial, legal, akses, atau komunikasi eksternal.
+\end{itemize}
+Untuk setiap tool, tetapkan siapa yang boleh memanggil, data apa yang boleh lewat, limit, dan kondisi persetujuannya.
+\end{activitybox}
+
+\section{Studi Kasus Singkat: Apakah Harus Menjadi Agen?}
+
+Sebuah perusahaan menerima 20.000 tiket dukungan per bulan. Tim ingin “membuat agen” untuk mempercepat layanan. Tiket berisi pertanyaan umum, permintaan perubahan alamat, sengketa tagihan, dan permintaan penghapusan akun.
+
+Tabel~\ref{tab:support-case} memecah pekerjaan tersebut berdasarkan ketidakpastian dan dampak kesalahan. Tujuannya adalah memilih bentuk solusi yang tepat untuk setiap subtugas, bukan memaksakan seluruh proses menjadi agentic.
+
+Solusi yang baik bukan “satu agen melakukan semua hal”, melainkan arsitektur campuran. Model digunakan pada titik yang membutuhkan interpretasi; aturan dan workflow digunakan pada titik yang membutuhkan kepastian.
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\captionsetup{hypcap=false}
+\captionof{table}{Dekomposisi solusi berdasarkan tingkat ketidakpastian dan dampak}
+\label{tab:support-case}
+\small
+\begin{tabularx}{\textwidth}{@{}L{36mm}L{35mm}YY@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Subtugas} & \color{white}\textbf{Pendekatan} & \color{white}\textbf{Alasan} & \color{white}\textbf{Kontrol} \\
+\midrule
+Klasifikasi intent & Model kecil / classifier & Volume tinggi, label terdefinisi & Confidence threshold dan sampling QA \\
+\rowcolor{OCLight}
+Jawab FAQ & RAG + respons terbatas & Perlu konteks kebijakan terbaru & Kutipan sumber dan fallback \\
+Perubahan alamat & Workflow deterministik berbantuan agen & Memerlukan verifikasi identitas & MFA, validasi field, konfirmasi pengguna \\
+\rowcolor{OCLight}
+Sengketa tagihan & Agent assist, bukan fully autonomous & Penilaian kompleks dan berdampak finansial & Human decision dan audit evidence \\
+Penghapusan akun & Workflow ketat & Dampak tinggi dan mungkin irreversible & Re-authentication, cooling period, dual control \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\end{center}
+
+\section{Uji Pemahaman Akhir}
+
+\subsection{Pertanyaan cek mandiri}
+
+\begin{enumerate}
+  \item Mengapa LLM dan Agentic AI bukan istilah yang dapat dipertukarkan?
+  \item Kapan workflow deterministik lebih tepat daripada agen?
+  \item Apa perbedaan context, state, dan memory?
+  \item Mengapa context window yang besar tidak otomatis menyelesaikan kebutuhan knowledge base?
+  \item Sebutkan empat dimensi pemilihan model selain skor benchmark.
+  \item Apa perbedaan managed model dan open-weight model dari sisi tanggung jawab operasi?
+  \item Mengapa fallback antar-model harus diuji meskipun API keduanya kompatibel?
+  \item Metrik apa yang lebih berguna daripada harga token untuk menilai ekonomi agen?
+  \item Kontrol apa yang tidak boleh diserahkan kepada keputusan probabilistik model?
+  \item Sebutkan satu artefak yang dihasilkan pada setiap tahap: design, evaluate, deploy, dan monitor.
+\end{enumerate}
+
+\subsubsection*{Panduan cek mandiri}
+
+Jawaban yang baik setidaknya memuat gagasan berikut:
+\begin{enumerate}
+  \item LLM adalah komponen probabilistik; agent menambahkan tujuan, loop, tools, state, policy, dan evaluasi.
+  \item Workflow deterministik lebih tepat ketika aturan lengkap, perubahan harus konsisten, dan adaptasi model tidak memberi nilai tambahan.
+  \item Context dikirim pada run aktif; state menyimpan status workflow; memory menyimpan fakta lintas run berdasarkan kebijakan.
+  \item Context besar tidak menyediakan freshness, provenance, ACL, atau jaminan semua informasi digunakan dengan benar.
+  \item Contoh dimensi: task quality, security/privacy, legal, latency, total cost, operability, dan portability.
+  \item Managed API memindahkan sebagian operasi ke provider; open-weight/self-host memindahkan tanggung jawab serving, patching, dan kapasitas ke organisasi.
+  \item Kompatibilitas request tidak menjamin kesamaan tool use, format, bahasa, atau failure mode.
+  \item Gunakan total cost per successful task, bukan harga token saja.
+  \item Otorisasi, transaction limit, approval, validasi schema/nilai, dan audit tidak boleh bergantung pada keputusan probabilistik model.
+  \item Contoh artefak: architecture/threat model; eval report; runbook/release record; dashboard dan corrective-action log.
+\end{enumerate}
+
+\section{Ringkasan Modul}
+
+\begin{summarybox}
+\begin{itemize}
+  \item Agentic AI adalah arsitektur sistem yang menggunakan model untuk mengelola sebagian alur kerja dalam batas yang eksplisit.
+  \item Nilai agen berasal dari kombinasi model, instruksi, tools, state/memory, orkestrasi, guardrails, identitas, dan observabilitas.
+  \item Tingkat otonomi ditetapkan per tindakan, bukan sebagai satu label untuk seluruh agen. Semakin besar dampak tindakan, semakin ketat otorisasi, validasi, dan approval yang diperlukan.
+  \item LLM menghasilkan token secara probabilistik; kelancaran bahasa tidak sama dengan kebenaran atau otorisasi.
+  \item Context adalah informasi untuk satu eksekusi; state mencatat posisi workflow; memory menyimpan fakta lintas eksekusi; knowledge base menyediakan referensi; dan system of record tetap menjadi sumber transaksi resmi.
+  \item Keluarga GPT, Claude, Gemini, Llama, DeepSeek, Qwen, dan Mistral mempunyai opsi deployment serta trade-off berbeda. Evaluasi pada data organisasi lebih penting daripada klaim benchmark tunggal.
+  \item Pemilihan model harus mengukur kualitas tugas, keamanan, compliance, latensi, biaya per tugas berhasil, dan operabilitas.
+  \item Siklus hidup agen bersifat berulang: scope, design, develop, evaluate, deploy, monitor, improve, dan retire.
+  \item Dalam arsitektur enterprise, agen menjadi lapisan orkestrasi. Otorisasi, validasi transaksi, dan aturan kritis tetap ditegakkan secara deterministik.
+\end{itemize}
+\end{summarybox}
+
+\begin{warningbox}[Catatan untuk Modul Berikutnya]
+Modul 2 akan membahas bagaimana loop agen pada Gambar~\ref{fig:agent-loop} diwujudkan melalui pattern ReAct, Plan-and-Execute, Reflexion, dan Multi-Agent Collaboration. Modul tersebut juga membedakan RAG sebagai mekanisme grounding dan Human-in-the-Loop sebagai mekanisme kontrol. Modul 3 kemudian menerapkan evaluasi, keamanan, serta governance pada seluruh lifecycle.
+\end{warningbox}

@@ -1,0 +1,646 @@
+\chapter{Installing \& Understanding OpenClaw}
+\label{mod:install-openclaw}
+
+\begin{tcolorbox}[colback=OCNavy,colframe=OCNavy,coltext=white,arc=2mm,left=5mm,right=5mm,top=4mm,bottom=4mm]
+\begin{tabularx}{\linewidth}{@{}>{\bfseries\sffamily}L{34mm}Y@{}}
+Prasyarat & Komputer dengan hak instalasi, terminal, koneksi internet, akun penyedia model, serta ponsel dan nomor WhatsApp untuk pengujian \\
+Luaran & Satu instalasi OpenClaw yang tervalidasi, Gateway lokal yang sehat, model yang dapat merespons, workspace yang dikenali, dan kanal WhatsApp dengan akses terbatas
+\end{tabularx}
+\end{tcolorbox}
+
+Modul 3 menjelaskan kontrol yang harus melindungi sistem Agentic AI. Modul ini menerapkan prinsip tersebut saat menyiapkan OpenClaw. Urutannya sengaja dibuat berlapis: tentukan lokasi Gateway, pasang perangkat lunak, verifikasi konfigurasi, hubungkan model, uji respons, lalu tambahkan WhatsApp. Dengan urutan ini, kegagalan pada satu lapisan tidak keliru dianggap sebagai kegagalan seluruh sistem.
+
+\textbf{Command-Line Interface} (CLI) adalah antarmuka untuk menjalankan perintah melalui terminal. Perintah dalam modul mengacu pada dokumentasi resmi OpenClaw. Karena persyaratan versi, nama model, dan perilaku plugin dapat berubah, cocokkan kembali dengan dokumentasi versi yang akan dipasang dan catat versinya dalam \textbf{change record} (catatan perubahan teknis yang memuat apa, mengapa, oleh siapa, dan bagaimana perubahan diverifikasi). Semua nomor, kode, serta nilai kredensial di modul ini adalah contoh. Jangan memasukkan API key, token, QR aktif, atau direktori autentikasi ke dokumen, tangkapan layar, percakapan, maupun repository.
+
+\begin{learningbox}
+Setelah menyelesaikan modul ini, pembaca mampu:
+\begin{enumerate}
+  \item menjelaskan hubungan Gateway, Agent Runtime, model, workspace, Skills, Memory, tools, workflow, dan channels;
+  \item memilih jalur instalasi yang konsisten dengan sistem operasi dan model operasi organisasi;
+  \item memasang OpenClaw dan membedakan keberhasilan instalasi CLI, Gateway, serta inferensi model;
+  \item mengonfigurasi model dan memvalidasi konfigurasi tanpa memaparkan kredensial;
+  \item menghubungkan WhatsApp serta membedakan linking akun dari persetujuan pengirim; dan
+  \item menjalankan pemeriksaan keamanan dan diagnosis dasar sebelum instalasi digunakan pada Modul 5.
+\end{enumerate}
+\end{learningbox}
+
+\section{Apa yang Sebenarnya Dipasang?}
+
+OpenClaw bersifat \textbf{self-hosted} (komponen pengendalinya dijalankan pada infrastruktur yang dikelola pengguna atau organisasi). Pusat arsitekturnya adalah \textbf{Gateway}, yaitu proses yang terus berjalan untuk mengelola \textbf{channel} (adapter ke layanan pesan), koneksi \textbf{client} (aplikasi pengendali), routing atau penentuan tujuan pesan, dan antarmuka kendali. Gateway menjadi \textbf{control plane} (lapisan yang mengatur koneksi, identitas, kebijakan, dan koordinasi), bukan model AI itu sendiri. Client dan \textbf{node} (mesin atau perangkat terhubung yang menyediakan kemampuan tertentu) berkomunikasi dengan Gateway melalui \textbf{WebSocket} (koneksi dua arah yang dipertahankan tetap terbuka). Secara bawaan, Gateway lokal mendengarkan pada \texttt{127.0.0.1:18789} \cite{openclaw2026architecture}.
+
+Ketika pesan diterima, \textbf{Agent Runtime} menjalankan agent loop: menyusun konteks, meminta inferensi model, mengeksekusi tool bila diizinkan, mengirimkan hasil secara bertahap, dan menyimpan status sesi \cite{openclaw2026agent,openclaw2026agentloop}. Karena itu, ``OpenClaw sudah terpasang'' belum berarti ``sistem Agentic AI sudah siap''. Kesiapan baru dapat dinyatakan setelah CLI, Gateway, kredensial model, respons model, dan kebijakan channel diuji secara terpisah.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=OCBlue,rounded corners=2mm,fill=white,minimum height=12mm,minimum width=29mm,align=center,font=\small\sffamily},
+  arr/.style={-{Latex[length=2.4mm]},thick,draw=OCMuted},
+  support/.style={draw=OCBlue,rounded corners=2mm,fill=OCSky,minimum height=11mm,minimum width=31mm,align=center,font=\small\sffamily}
+]
+\node[box,fill=OCSky] (channel) {Channel/Client\\WhatsApp atau UI};
+\node[box,right=6mm of channel] (gateway) {Gateway\\routing dan policy};
+\node[box,right=6mm of gateway] (runtime) {Agent Runtime\\context dan loop};
+\node[box,right=6mm of runtime] (model) {Model\\penyedia LLM};
+\node[support,below=10mm of gateway,xshift=-13mm] (workspace) {Workspace\\instruksi dan file};
+\node[support,right=6mm of workspace] (memory) {Skills/Memory\\konteks terkelola};
+\node[support,right=6mm of memory] (tools) {Tools/Workflow\\aksi terkendali};
+\draw[arr,<->] (channel) -- (gateway);
+\draw[arr,<->] (gateway) -- (runtime);
+\draw[arr,<->] (runtime) -- (model);
+\draw[arr] (workspace) -- (runtime);
+\draw[arr] (memory) -- (runtime);
+\draw[arr,<->] (runtime) -- (tools);
+\end{tikzpicture}
+\caption{Batas tanggung jawab komponen utama OpenClaw}
+\label{fig:openclaw-components}
+\sourcecaption{Sintesis penulis berdasarkan dokumentasi arsitektur dan Agent Runtime OpenClaw \cite{openclaw2026architecture,openclaw2026agent}. Panah dua arah menunjukkan pertukaran permintaan dan respons, bukan pemberian akses tanpa batas.}
+\end{figure}
+
+\subsection{Memahami istilah workflow}
+
+Istilah \textbf{workflow} dalam program pelatihan ini berarti urutan kerja multi-langkah yang dapat dijalankan dan diamati. Pada OpenClaw, kebutuhan tersebut tidak diwujudkan oleh satu komponen bernama ``Workflow''. Dokumentasi resmi membaginya ke beberapa mekanisme, antara lain Automations untuk pemicu terjadwal, Task Flow untuk pekerjaan multi-langkah yang tahan terhadap jeda atau kegagalan, dan Lobster untuk pipeline deterministik yang dapat menggunakan approval serta resume \cite{openclaw2026automation,openclaw2026taskflow,openclaw2026lobster}. Modul 5 akan menggunakan istilah workflow pada tingkat desain dan memilih mekanisme implementasinya sesuai kebutuhan.
+
+\subsection{Alur satu pesan}
+
+Satu pesan WhatsApp tidak langsung ``masuk ke LLM''. Alurnya adalah:
+
+\begin{enumerate}
+  \item \textbf{Channel menerima pesan.} Adapter WhatsApp mengubah event platform menjadi input yang dapat diproses Gateway.
+  \item \textbf{Gateway memeriksa akses dan routing.} Identitas pengirim, akun channel, policy, dan sesi yang sesuai ditentukan sebelum runtime dijalankan.
+  \item \textbf{Runtime menyusun konteks.} Instruksi agen, riwayat sesi yang relevan, Skills, serta Memory yang diperlukan disusun untuk model.
+  \item \textbf{Model menghasilkan keputusan berikutnya.} Hasilnya dapat berupa jawaban langsung atau permintaan menggunakan tool. Permintaan tool masih harus lolos policy.
+  \item \textbf{Tool dijalankan bila diizinkan.} Hasil tool kembali ke runtime dan dapat memicu inferensi model berikutnya. Langkah ini dapat berulang.
+  \item \textbf{Respons dikirim dan status disimpan.} Gateway mengembalikan output melalui channel dan menyimpan state yang memang harus dipertahankan.
+\end{enumerate}
+
+Pemisahan tersebut penting untuk diagnosis. Jika WhatsApp terhubung tetapi tidak ada jawaban, penyebabnya dapat berada pada policy pengirim, routing sesi, autentikasi model, model yang tidak tersedia, atau error runtime. Mengulangi login QR tidak akan memperbaiki kredensial model yang salah.
+
+\subsection{Tanggung jawab setiap komponen}
+
+Tabel \ref{tab:openclaw-responsibilities} merangkum batas yang perlu diingat sebelum instalasi. Kolom terakhir mencegah satu komponen dianggap dapat menggantikan kontrol yang seharusnya berada di lapisan lain.
+
+\begingroup
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}L{28mm}L{54mm}L{58mm}@{}}
+\caption{Komponen OpenClaw dan batas tanggung jawabnya}
+\label{tab:openclaw-responsibilities}\\
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Komponen} & \color{white}\textbf{Tanggung jawab utama} & \color{white}\textbf{Bukan tanggung jawabnya} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Komponen} & \color{white}\textbf{Tanggung jawab utama} & \color{white}\textbf{Bukan tanggung jawabnya} \\
+\midrule
+\endhead
+Gateway & Memiliki koneksi channel, merutekan pesan dan sesi, menyediakan \textbf{Application Programming Interface} (API, antarmuka bagi program lain) serta Control UI, dan mengoordinasikan runtime & Tidak menghasilkan jawaban bahasa secara mandiri dan tidak menggantikan model \\
+\rowcolor{OCLight}
+Agent Runtime & Merakit prompt dan konteks, memanggil model, mengelola siklus tool, mengirim respons bertahap, serta menyimpan status sesi & Tidak otomatis memberikan kewenangan tool; kewenangan tetap ditentukan konfigurasi dan policy \\
+Model & Menafsirkan konteks dan menghasilkan respons atau usulan pemanggilan tool & Tidak menjadi sumber kebenaran, penyimpan secret, atau penegak otorisasi \\
+\rowcolor{OCLight}
+Workspace & Menjadi direktori kerja yang berisi instruksi, file agen, dan material yang tersedia bagi runtime & Tidak identik dengan seluruh state internal Gateway atau penyimpanan kredensial \\
+Skills & Memberi instruksi tentang kapan dan bagaimana suatu kemampuan digunakan & Bukan batas keamanan dan tidak dapat menggantikan tool policy atau sandbox \\
+\rowcolor{OCLight}
+Memory & Menyimpan informasi terkurasi dalam file Markdown untuk kontinuitas & Bukan database pengetahuan skala besar dan bukan mekanisme kontrol akses \\
+Tools & Membaca data atau melakukan aksi di sistem eksternal sesuai izin & Tidak boleh memperoleh akses lebih luas hanya karena model memintanya \\
+\rowcolor{OCLight}
+Channels & Menghubungkan Gateway dengan permukaan pesan seperti WhatsApp & Tidak otomatis mengizinkan semua pengirim; kebijakan penerimaan pesan tetap diperlukan \\
+\bottomrule
+\end{longtable}
+\endgroup
+
+\section{Menentukan Pola Deployment sebelum Instalasi}
+
+\textbf{Deployment} adalah penempatan komponen aplikasi pada mesin dan lingkungan operasional tertentu. Pilihan pertama bukan model LLM, melainkan: \emph{di mesin mana Gateway akan berjalan dan siapa yang mengoperasikannya?} Perintah konfigurasi, login channel, lokasi state, dan pemeriksaan layanan harus dijalankan terhadap Gateway yang sama.
+
+\begin{table}[H]
+\centering
+\caption{Pilihan jalur OpenClaw pada sistem operasi umum}
+\label{tab:deployment-options}
+\begin{tabularx}{\linewidth}{@{}L{31mm}L{42mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Jalur} & \color{white}\textbf{Cocok untuk} & \color{white}\textbf{Implikasi operasional} \\
+\midrule
+Windows Hub & Pengguna Windows yang menginginkan setup desktop terpadu & Jalur termudah untuk desktop. Gunakan lokasi state dan Gateway yang disediakan Hub secara konsisten. \\
+\rowcolor{OCLight}
+Windows PowerShell & Pengguna Windows yang membutuhkan langkah CLI yang transparan dan dapat dicatat & Gateway dan CLI berjalan pada Windows native. Managed startup menggunakan Scheduled Task, dengan fallback per-user Startup bila pembuatan task ditolak. \\
+WSL2 & Tim Windows yang memerlukan kompatibilitas Linux lebih tinggi & Gateway berjalan di lingkungan Linux WSL2. Jalankan instalasi, konfigurasi, QR login, dan diagnosis dari lingkungan WSL yang sama. \\
+\rowcolor{OCLight}
+macOS/Linux & Workstation atau server berbasis Unix & Installer menggunakan shell; managed startup mengikuti mekanisme platform seperti LaunchAgent atau systemd user service. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+OpenClaw mendukung Windows Hub, PowerShell CLI/Gateway, dan WSL2; dokumentasi Windows menyebut WSL2 sebagai jalur yang paling kompatibel dengan Linux \cite{openclaw2026windows}. Hands-on modul ini menggunakan PowerShell untuk Windows dan terminal shell untuk macOS/Linux/WSL2 agar hasil dapat diverifikasi dengan perintah yang sama.
+
+\begin{warningbox}[Jangan Mencampur Batas Runtime]
+Instalasi Windows native dan instalasi di WSL2 mempunyai home directory, konfigurasi, kredensial, service manager, dan proses Gateway yang berbeda. Pilih satu sebagai Gateway utama. Menjalankan \texttt{openclaw channels login} di WSL2 lalu memeriksa Gateway Windows native dapat menghasilkan dua state yang tidak saling mengenal, meskipun keduanya berada pada laptop yang sama.
+\end{warningbox}
+
+Untuk instalasi jarak jauh, bedakan \textbf{Gateway host} (mesin tempat proses Gateway berjalan) dari \textbf{operator client} (mesin yang membuka CLI atau UI untuk mengendalikannya). Login channel dan penyimpanan autentikasi tetap melekat pada Gateway host. Pembukaan akses jaringan di luar loopback memerlukan desain autentikasi dan jaringan tersendiri; hal tersebut tidak dilakukan pada setup awal ini.
+
+\section{Menyiapkan Lingkungan dan Change Record}
+
+Dokumentasi instalasi mensyaratkan Node.js 22.22.3+, 24.15+, atau 25.9+, dengan Node 26 sebagai runtime yang direkomendasikan. Installer resmi dapat menyediakan Node secara otomatis apabila belum tersedia \cite{openclaw2026install}. Jalankan pemeriksaan berikut pada mesin yang akan menjadi Gateway:
+
+\begin{lstlisting}[language={},caption={Pemeriksaan runtime pada host Gateway}]
+node --version
+npm --version
+\end{lstlisting}
+
+Ketiadaan Node sebelum menjalankan installer resmi bukan selalu error karena installer dapat menyediakannya. Namun, mencatat versi akhir tetap penting untuk reproduksibilitas dan diagnosis.
+
+\begin{table}[H]
+\centering
+\caption{Informasi minimum dalam change record instalasi}
+\label{tab:install-change-record}
+\begin{tabularx}{\linewidth}{@{}L{42mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Informasi} & \color{white}\textbf{Contoh isi yang aman} \\
+\midrule
+Host dan runtime & Windows PowerShell, WSL2, macOS, atau Linux; hostname dapat disamarkan \\
+\rowcolor{OCLight}
+Versi & Versi Node dan OpenClaw yang benar-benar terpasang \\
+Metode instalasi & Installer resmi, Windows Hub, package manager, atau image/container yang disetujui \\
+\rowcolor{OCLight}
+Gateway & Mode local/remote, alamat antarmuka jaringan (bind address), port, dan mekanisme service tanpa menyalin token \\
+Model & Penyedia, model ID, metode autentikasi, dan pemilik biaya; jangan mencatat nilai secret \\
+\rowcolor{OCLight}
+WhatsApp & Dedicated/personal, nomor tersamarkan, pemilik akun, dan policy akses \\
+Kriteria penerimaan & Hasil CLI, Gateway, model, channel, dan security audit \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Sebelum memulai, pastikan pula:
+
+\begin{itemize}[label=$\square$]
+  \item koneksi keluar ke layanan model dan WhatsApp Web sesuai kebijakan proxy organisasi;
+  \item akun penyedia model mempunyai batas biaya dan penggunaan yang disetujui;
+  \item nomor WhatsApp terpisah tersedia bila memungkinkan;
+  \item data uji tidak mengandung data pribadi, rahasia, atau dokumen produksi;
+  \item tersedia lokasi backup yang dilindungi untuk konfigurasi dan state; serta
+  \item bukti pengujian dapat disanitasi tanpa menyimpan token, QR, nomor lengkap, atau path sensitif.
+\end{itemize}
+
+\section{Memasang dan Memverifikasi CLI}
+
+\subsection{Windows PowerShell}
+
+Jalankan perintah berikut di PowerShell pada host Gateway \cite{openclaw2026gettingstarted,openclaw2026install}:
+
+\begin{lstlisting}[language={},caption={Instalasi resmi pada Windows PowerShell}]
+iwr -useb https://openclaw.ai/install.ps1 | iex
+\end{lstlisting}
+
+\subsection{macOS, Linux, atau WSL2}
+
+\begin{lstlisting}[language={},caption={Instalasi resmi pada macOS, Linux, atau WSL2}]
+curl -fsSL https://openclaw.ai/install.sh | bash
+\end{lstlisting}
+
+Perintah tersebut mengambil script dari jaringan lalu langsung menjalankannya. Dalam lingkungan enterprise, ikuti kebijakan \textbf{software supply chain} (pengendalian asal, integritas, versi, dan proses distribusi perangkat lunak): tinjau script atau artefak, setujui domain sumber, pin versi bila diwajibkan, dan simpan bukti integritas sesuai proses organisasi. Dokumentasi resmi juga menyediakan metode lain seperti container, package manager, dan instalasi dari source; pilih salah satu jalur yang dapat dipelihara, bukan mencampur beberapa metode pada host yang sama \cite{openclaw2026install}.
+
+Installer yang direkomendasikan dapat langsung meluncurkan onboarding. Selesaikan wizard satu kali. Jika onboarding dilewati atau instalasi sudah ada, jalankan langkah onboarding pada bagian berikutnya; tidak perlu mengulang instalasi.
+
+Setelah installer selesai, buka terminal baru bila perintah belum ditemukan. \textbf{PATH} adalah daftar direktori yang diperiksa sistem ketika mencari executable. Kemudian jalankan:
+
+\begin{lstlisting}[language={},caption={Verifikasi hasil instalasi CLI}]
+openclaw --version
+openclaw doctor --lint
+\end{lstlisting}
+
+Perintah \texttt{doctor --lint} merupakan pemeriksaan \textbf{read-only} (membaca dan melaporkan tanpa memperbaiki atau menulis ulang state) \cite{openclaw2026doctor}. Temuan belum tentu berarti instalasi CLI gagal; misalnya, konfigurasi Gateway yang belum lengkap memang dapat muncul sebelum onboarding. Pada tahap ini, kriteria keberhasilannya adalah:
+
+\begin{itemize}
+  \item \texttt{openclaw --version} menampilkan versi, bukan ``command not found'';
+  \item \texttt{doctor --lint} dapat berjalan dan menghasilkan temuan yang dapat dibaca; dan
+  \item metode instalasi serta versi dicatat tanpa secret.
+\end{itemize}
+
+\section{Menjalankan Onboarding dan Managed Service}
+
+\textbf{Onboarding} adalah wizard konfigurasi awal untuk memilih model provider, menyimpan autentikasi melalui mekanisme yang didukung, serta mengatur Gateway. Jalankan perintah ini apabila installer belum menyelesaikannya:
+
+\begin{lstlisting}[language={},caption={Onboarding dan pemasangan managed service}]
+openclaw onboard --install-daemon
+\end{lstlisting}
+
+Opsi \texttt{--install-daemon} memasang \textbf{managed service} (proses latar belakang yang dikelola mekanisme startup sistem operasi). Pada macOS mekanismenya berupa LaunchAgent, pada Linux/WSL2 berupa systemd user service, sedangkan pada Windows native OpenClaw menggunakan Scheduled Task dan fallback per-user Startup bila pembuatan task ditolak \cite{openclaw2026install}. Istilah \emph{daemon} pada nama opsi tidak berarti semua platform menggunakan pengelola service yang sama.
+
+Ikuti wizard dengan prinsip berikut:
+
+\begin{enumerate}
+  \item pilih mode Gateway sesuai keputusan deployment, bukan berdasarkan tebakan;
+  \item pasang hanya channel dan plugin yang diperlukan;
+  \item gunakan provider serta model yang telah disetujui;
+  \item jangan menempelkan secret ke field yang tidak secara eksplisit meminta autentikasi; dan
+  \item tunda fitur opsional yang belum mempunyai owner atau kebutuhan bisnis.
+\end{enumerate}
+
+Setelah onboarding, buktikan tiga tingkat kesehatan Gateway:
+
+\begin{lstlisting}[language={},caption={Pemeriksaan Gateway dan Control UI}]
+openclaw gateway status
+openclaw gateway status --require-rpc
+openclaw dashboard
+\end{lstlisting}
+
+\textbf{Remote Procedure Call} (RPC) adalah pemanggilan operasi pada proses lain melalui protokol. Status biasa memeriksa service, koneksi WebSocket, dan kemampuan autentikasi yang terlihat saat handshake; status ini belum membuktikan operasi baca/tulis/admin. Opsi \texttt{--require-rpc} menaikkan pemeriksaan menjadi read probe dan mengembalikan exit code gagal bila pembacaan tidak berhasil \cite{openclaw2026gatewaycli}.
+
+\begin{table}[H]
+\centering
+\caption{Tingkat verifikasi setelah onboarding}
+\label{tab:gateway-verification-levels}
+\begin{tabularx}{\linewidth}{@{}L{34mm}L{50mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Tingkat} & \color{white}\textbf{Bukti} & \color{white}\textbf{Makna dan batasnya} \\
+\midrule
+CLI tersedia & \texttt{openclaw --version} & Executable dapat dipanggil; belum membuktikan Gateway atau model \\
+\rowcolor{OCLight}
+Gateway terjangkau & \texttt{gateway status} dan \texttt{--require-rpc} sehat & Service serta koneksi kendali dasar bekerja; belum membuktikan inferensi model \\
+Model merespons & Control UI menghasilkan respons uji & Jalur runtime--provider berfungsi untuk satu skenario; belum membuktikan channel eksternal atau tool \\
+\rowcolor{OCLight}
+Channel terhubung & Probe channel dan pesan terotorisasi berhasil & Transport dan policy dasar berfungsi; belum membuktikan kesiapan produksi \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Menghubungkan dan Menguji Model}
+
+\textbf{Provider} adalah layanan atau runtime yang menyediakan akses ke model. Autentikasi provider menjawab ``apakah akun boleh mengakses layanan'', sedangkan pemilihan model menjawab ``model mana yang menjadi default''. Keduanya harus diuji terpisah.
+
+OpenRouter digunakan sebagai contoh karena dapat merutekan akses ke banyak model. Dokumentasi resmi OpenClaw mendukung OAuth dan API key untuk provider ini \cite{openclaw2026openrouter}:
+
+\begin{lstlisting}[language={},caption={Autentikasi OpenRouter melalui OAuth}]
+openclaw onboard --auth-choice openrouter-oauth
+\end{lstlisting}
+
+atau:
+
+\begin{lstlisting}[language={},caption={Autentikasi OpenRouter melalui API key}]
+openclaw onboard --auth-choice openrouter-api-key
+\end{lstlisting}
+
+Gunakan satu metode yang sesuai kebijakan identitas organisasi. Pada instalasi yang sudah berjalan, autentikasi dapat diperbarui tanpa mengulang seluruh instalasi:
+
+\begin{lstlisting}[language={},caption={Memperbarui autentikasi OpenRouter}]
+openclaw models auth login --provider openrouter --method oauth
+# atau
+openclaw models auth login --provider openrouter --method api-key
+\end{lstlisting}
+
+Onboarding OpenRouter dapat menggunakan \texttt{openrouter/auto}. Untuk menetapkan model tertentu, gunakan ID model yang aktif pada katalog dan jangan menyalin placeholder secara literal:
+
+\begin{lstlisting}[language={},caption={Menetapkan dan memeriksa model default}]
+openclaw models set openrouter/<provider>/<model>
+openclaw models status
+openclaw models status --check
+\end{lstlisting}
+
+Perintah \texttt{models status} menampilkan default yang berhasil di-resolve serta ringkasan autentikasi. Opsi \texttt{--check} mengembalikan exit code bukan nol jika autentikasi hilang/kedaluwarsa atau runtime agen tidak tersedia \cite{openclaw2026modelscli}. Opsi \texttt{--probe} melakukan permintaan nyata yang dapat mengonsumsi token dan terkena \textbf{rate limit} (batas jumlah permintaan dalam suatu periode); gunakan hanya bila biaya dan efeknya dipahami.
+
+Pemilihan model mengikuti kriteria Modul 1: kemampuan tool calling, kualitas pada golden dataset organisasi, context window, latency, lokasi dan kebijakan pemrosesan data, ketersediaan, serta total biaya. Nama model yang muncul pada katalog bukan bukti bahwa model tersebut telah disetujui untuk data enterprise.
+
+\begin{keybox}[Secret Bukan Konfigurasi Biasa]
+Jangan menyimpan API key di \texttt{AGENTS.md}, \texttt{SKILL.md}, \texttt{MEMORY.md}, source code, atau tangkapan layar. Gunakan auth store atau SecretRefs yang didukung, lalu jalankan \texttt{openclaw secrets audit --check}. SecretRefs membantu menghindari secret dalam teks polos pada field yang didukung, tetapi bukan batas isolasi proses \cite{openclaw2026secrets}.
+\end{keybox}
+
+Setelah status model sehat, buka Control UI dengan \texttt{openclaw dashboard} dan lakukan \textbf{smoke test} (pengujian singkat untuk memastikan fungsi inti dapat berjalan sebelum pengujian yang lebih luas):
+
+\begin{enumerate}
+  \item Kirim: ``Balas tepat dengan \texttt{OPENCLAW-OK}.'' Hasil yang diharapkan hanya token tersebut.
+  \item Buat sesi baru, lalu tanyakan informasi yang hanya ada pada sesi sebelumnya. Hasil yang diharapkan: konteks tidak tercampur tanpa mekanisme Memory yang disengaja.
+  \item Ulangi satu permintaan sederhana setelah Gateway direstart. Hasil yang diharapkan: service kembali sehat dan model tetap terautentikasi.
+  \item Periksa log untuk error, model ID, dan run identifier; jangan salin payload yang mengandung data sensitif.
+\end{enumerate}
+
+Jika butir pertama gagal, berhenti dan perbaiki lapisan model sebelum menambahkan WhatsApp. Dengan demikian, error channel tidak bercampur dengan error provider.
+
+\section{Memahami Workspace, Konfigurasi, Skills, dan Memory}
+
+\subsection{Workspace dan bootstrap files}
+
+Satu agen memiliki \textbf{workspace} (direktori kerja utama yang menyediakan konteks file bagi runtime), bootstrap files, serta penyimpanan sesi. \textbf{Bootstrap files} adalah file awal yang dimuat untuk membentuk instruksi dan konteks dasar agen. Jika workspace belum dibuat, gunakan setup resmi \cite{openclaw2026agent}:
+
+\begin{lstlisting}[language={},caption={Menyiapkan workspace dan melihat Skills}]
+openclaw setup
+openclaw skills list
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\caption{File workspace yang relevan untuk modul berikutnya}
+\label{tab:workspace-files}
+\begin{tabularx}{\linewidth}{@{}L{50mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{File/direktori} & \color{white}\textbf{Fungsi konseptual} \\
+\midrule
+\texttt{AGENTS.md} & Instruksi operasi agen di workspace; tidak menentukan apakah tool tersedia \\
+\rowcolor{OCLight}
+\texttt{SOUL.md} & Karakter, nada, atau prinsip perilaku ketika digunakan \\
+\texttt{IDENTITY.md} & Identitas agen yang dinyatakan secara eksplisit \\
+\rowcolor{OCLight}
+\texttt{USER.md} & Arahan dan konteks pengguna yang stabil \\
+\texttt{MEMORY.md} & Fakta jangka panjang yang dipilih dan dirawat, bukan dump seluruh percakapan \\
+\rowcolor{OCLight}
+\texttt{memory/YYYY-MM-DD.md} & Catatan kerja harian yang terpisah dari memory terkurasi \\
+\texttt{skills/<nama>/SKILL.md} & Instruksi penggunaan kemampuan tertentu dan kondisi kapan kemampuan itu relevan \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Dokumentasi Memory menegaskan bahwa model mengingat apa yang ditulis ke disk; tidak terdapat hidden memory yang otomatis bertahan. Memory tidak menegakkan policy, dan Skills tidak menentukan ketersediaan tool \cite{openclaw2026memory,openclaw2026skills}. Dengan kata lain, menulis ``jangan menghapus file'' di prompt adalah arahan perilaku, bukan pengganti pembatasan izin file atau tool.
+
+\subsection{Konfigurasi Gateway}
+
+OpenClaw membaca konfigurasi opsional berformat \textbf{JSON5} (varian JSON yang mendukung komentar dan sintaks penulisan yang lebih longgar) dari \texttt{\textasciitilde{}/.openclaw/openclaw.json}. Apabila file tidak ada, OpenClaw menggunakan default yang aman. \textbf{Schema} (aturan tentang nama field, struktur, tipe, dan nilai yang diperbolehkan) divalidasi secara ketat: key yang tidak dikenal, tipe yang salah, atau nilai invalid dapat membuat Gateway menolak startup atau menolak reload \cite{openclaw2026configuration}.
+
+Sebelum mengubah konfigurasi:
+
+\begin{enumerate}
+  \item buat backup yang dilindungi dan beri penanda versi;
+  \item ubah satu kelompok setting pada satu waktu;
+  \item validasi sebelum menyimpulkan bahwa restart diperlukan;
+  \item simpan catatan perbedaan konfigurasi tanpa secret; dan
+  \item uji kembali fungsi yang terdampak.
+\end{enumerate}
+
+\begin{lstlisting}[language={},caption={Validasi konfigurasi setelah perubahan}]
+openclaw config validate
+openclaw doctor --lint
+openclaw gateway status --require-rpc
+\end{lstlisting}
+
+Gateway memantau file konfigurasi. Pada mode reload \texttt{hybrid} bawaan, perubahan yang aman diterapkan langsung dan perubahan kritis dapat memicu restart yang dikelola. Perubahan invalid ditolak; konfigurasi runtime terakhir yang diterima tetap berjalan pada skenario reload tertentu \cite{openclaw2026configuration}. Oleh sebab itu, ``file berhasil disimpan'' tidak sama dengan ``konfigurasi telah diterapkan''. Periksa output validasi dan status Gateway.
+
+\begin{warningbox}[Perbaikan Otomatis Memerlukan Review]
+\texttt{openclaw doctor --fix} dapat menulis perubahan perbaikan. Jalankan \texttt{doctor --lint} terlebih dahulu, baca temuan, backup konfigurasi, lalu gunakan \texttt{--fix} hanya jika perubahan yang diusulkan dipahami dan disetujui. Jangan menggunakan perbaikan otomatis sebagai pengganti analisis akar masalah.
+\end{warningbox}
+
+\section{Menghubungkan WhatsApp secara Terkendali}
+
+Integrasi WhatsApp resmi OpenClaw menggunakan WhatsApp Web melalui Baileys. Gateway memiliki \textbf{linked session} (state autentikasi akun yang telah dihubungkan) dan \textbf{reconnect loop} (mekanisme mencoba menyambungkan kembali koneksi yang terputus) untuk akun tersebut \cite{openclaw2026whatsapp}. Untuk penggunaan organisasi, nomor khusus lebih disarankan karena identitas, allowlist, routing, dan kepemilikannya lebih jelas. Nomor pribadi/self-chat didukung, tetapi meningkatkan risiko tercampurnya percakapan pribadi dan operasional.
+
+\subsection{Dua proses yang sering tertukar}
+
+\begin{table}[H]
+\centering
+\caption{Perbedaan linking akun dan pairing pengirim}
+\label{tab:whatsapp-linking-pairing}
+\begin{tabularx}{\linewidth}{@{}L{34mm}L{48mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Proses} & \color{white}\textbf{Tujuan} & \color{white}\textbf{Bukti keberhasilan} \\
+\midrule
+QR linking & Menghubungkan akun WhatsApp sebagai perangkat yang dikelola Gateway & Channel mempunyai linked session dan probe koneksi sehat \\
+\rowcolor{OCLight}
+DM pairing & Mengizinkan pengirim Direct Message yang belum berada dalam allowlist & Permintaan pengirim disetujui dan pesan berikutnya diterima policy \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Memindai QR tidak otomatis mengizinkan semua orang mengirim pesan kepada agen. Sebaliknya, menyetujui pairing DM tidak membuat akun WhatsApp terhubung jika QR linking belum berhasil. Dokumentasi resmi menyatakan kedua approval tersebut terpisah \cite{openclaw2026whatsapp}.
+
+\subsection{Memasang plugin}
+
+\texttt{openclaw onboard}, \texttt{channels add}, atau \texttt{channels login} akan menawarkan pemasangan plugin saat WhatsApp pertama kali dipilih. Jika perlu memasangnya secara manual, gunakan perintah resmi:
+
+\begin{lstlisting}[language={},caption={Pemasangan manual plugin WhatsApp}]
+openclaw plugins install clawhub:@openclaw/whatsapp
+\end{lstlisting}
+
+Instal plugin dari sumber yang disetujui dan catat versinya. Jangan memasang plugin tambahan hanya untuk ``mencoba'', karena setiap plugin menambah ketergantungan perangkat lunak dan memperluas permukaan serangan.
+
+\subsection{Menetapkan policy awal}
+
+\textbf{Allowlist} adalah daftar identitas yang secara eksplisit diperbolehkan. Nomor pada \texttt{allowFrom} menggunakan bentuk E.164, yaitu tanda \texttt{+}, kode negara, dan nomor tanpa format lokal. Contohnya \texttt{+6281234567890}, bukan \texttt{081234567890}.
+
+Untuk pengujian pertama, aktifkan DM dengan pairing dan nonaktifkan seluruh pesan grup. Konfigurasi ini mempersempit ruang diagnosis:
+
+\begin{lstlisting}[language={},caption={Baseline WhatsApp untuk pengujian Direct Message}]
+{
+  channels: {
+    whatsapp: {
+      dmPolicy: "pairing",
+      allowFrom: ["+6281234567890"],
+      groupPolicy: "disabled"
+    }
+  }
+}
+\end{lstlisting}
+
+Ganti nomor contoh dengan nomor penguji yang disetujui. \texttt{dmPolicy: "pairing"} membuat pengirim asing meminta persetujuan. \texttt{allowFrom} adalah daftar kontrol akses \emph{pengirim DM}; field ini bukan pembatas target outbound eksplisit. \texttt{groupPolicy: "disabled"} menolak seluruh inbound grup selama validasi awal \cite{openclaw2026whatsapp}.
+
+Setelah DM stabil dan organisasi memang membutuhkan grup, konfigurasi dapat diperluas menjadi dua lapis:
+
+\begin{itemize}
+  \item \texttt{groups} menentukan grup mana yang eligible; dan
+  \item \texttt{groupPolicy} bersama \texttt{groupAllowFrom} menentukan pengirim mana yang diizinkan di dalam grup eligible.
+\end{itemize}
+
+Membuka satu lapisan tidak otomatis membuka lapisan lain. Untuk setup awal, jangan menggunakan \textbf{wildcard} \texttt{"*"} (nilai yang mencocokkan semua identitas). Setelah mengedit file, jalankan \texttt{openclaw config validate} sebelum melanjutkan.
+
+\subsection{Melakukan QR linking pada host Gateway}
+
+Jalankan login dari lingkungan yang sama dengan Gateway:
+
+\begin{lstlisting}[language={},caption={Linking akun WhatsApp melalui QR}]
+openclaw channels login --channel whatsapp
+openclaw channels status --probe
+\end{lstlisting}
+
+\textbf{Probe} adalah pemeriksaan aktif terhadap koneksi atau fungsi. QR login bersifat sementara dan dapat kedaluwarsa. Jangan memasukkan QR hidup ke screenshot modul, tiket insiden, chat, atau repository karena QR tersebut adalah material autentikasi. Pada host \textbf{headless} (server tanpa layar lokal), siapkan jalur tampilan QR yang terlindungi sebelum memulai login.
+
+\subsection{Menyetujui pengirim DM}
+
+Kirim satu DM dari nomor penguji yang belum diizinkan. Dalam mode pairing, pemilik dapat menyetujuinya melalui Control UI atau CLI:
+
+\begin{lstlisting}[language={},caption={Melihat dan menyetujui permintaan DM pairing}]
+openclaw pairing list whatsapp
+openclaw pairing approve whatsapp <CODE>
+\end{lstlisting}
+
+\texttt{<CODE>} adalah kode pairing yang benar-benar muncul, bukan teks yang diketik secara literal. Permintaan pairing dapat kedaluwarsa, sehingga approval harus dilakukan pada permintaan yang masih aktif \cite{openclaw2026whatsapp}.
+
+\subsection{Menguji positive dan negative path}
+
+\textbf{Positive path} adalah skenario yang memang harus berhasil; \textbf{negative path} adalah skenario yang harus ditolak dengan aman.
+
+\begin{table}[H]
+\centering
+\caption{Skenario penerimaan kanal WhatsApp}
+\label{tab:whatsapp-acceptance-tests}
+\begin{tabularx}{\linewidth}{@{}L{14mm}L{55mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{ID} & \color{white}\textbf{Skenario} & \color{white}\textbf{Hasil yang diharapkan} \\
+\midrule
+WA-01 & DM dari nomor yang telah diizinkan & Pesan dirutekan ke agen dan memperoleh respons \\
+\rowcolor{OCLight}
+WA-02 & DM dari nomor yang belum diizinkan & Tidak memperoleh akses otomatis; permintaan tetap mengikuti pairing policy \\
+WA-03 & Pesan dari grup ketika \texttt{groupPolicy} disabled & Pesan tidak dirutekan ke sesi agen \\
+\rowcolor{OCLight}
+WA-04 & Gateway direstart lalu nomor sah mengirim ulang & Linked session pulih dan pesan sah dapat diproses \\
+WA-05 & Pemeriksaan log dan bukti & Tidak ada API key, QR, kode pairing aktif, nomor lengkap, atau isi pesan sensitif \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Status channel harus diperiksa dengan:
+
+\begin{lstlisting}[language={},caption={Probe akhir kanal WhatsApp}]
+openclaw channels status --probe
+openclaw gateway status --require-rpc
+\end{lstlisting}
+
+\begin{warningbox}[Kepatuhan Tetap Diperlukan]
+Koneksi teknis yang berhasil bukan persetujuan pemrosesan data. Tetapkan pemberitahuan kepada pengguna, dasar pemrosesan, klasifikasi data, retensi, jam pengiriman, eskalasi manusia, dan kepatuhan terhadap ketentuan platform sebelum penggunaan operasional.
+\end{warningbox}
+
+\section{Hardening Minimum sebelum Pengembangan Agen}
+
+\textbf{Hardening} adalah pengurangan risiko melalui pembatasan akses, penghapusan kemampuan yang tidak diperlukan, dan pengamanan konfigurasi. Setup awal dianggap cukup untuk dilanjutkan ke Modul 5 hanya jika kontrol minimum berikut terpenuhi:
+
+\begin{table}[H]
+\centering
+\caption{Baseline keamanan instalasi OpenClaw}
+\label{tab:module4-hardening}
+\begin{tabularx}{\linewidth}{@{}L{38mm}Y@{}}
+\toprule
+\rowcolor{OCNavy}
+\color{white}\textbf{Kontrol} & \color{white}\textbf{Kriteria minimum} \\
+\midrule
+Batas jaringan & Gateway tetap pada loopback untuk setup lokal; tidak ada port publik yang dibuka tanpa desain autentikasi \\
+\rowcolor{OCLight}
+Kredensial & Secret tidak berada pada workspace, source code, Memory, Skills, screenshot, atau log yang dibagikan \\
+Channel & DM menggunakan pairing/allowlist; grup disabled sampai mempunyai kebutuhan dan daftar yang disetujui \\
+\rowcolor{OCLight}
+Tools dan plugin & Hanya komponen yang diperlukan yang aktif; izin mengikuti least privilege \\
+Memory & Tidak berisi transkrip mentah, kredensial, atau data yang retensinya tidak disetujui \\
+\rowcolor{OCLight}
+Operasi & Owner, backup, update, rollback, logging, dan prosedur insiden telah ditentukan \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Least privilege} berarti setiap identitas dan komponen hanya memperoleh izin minimum untuk tugasnya. Jalankan pemeriksaan berikut setelah konfigurasi channel berubah:
+
+\begin{lstlisting}[language={},caption={Audit dan diagnosis akhir}]
+openclaw config validate
+openclaw doctor --lint
+openclaw security audit
+openclaw security audit --deep
+openclaw gateway status --require-rpc
+openclaw channels status --probe
+\end{lstlisting}
+
+Security audit membantu menemukan konfigurasi berisiko, tetapi hasil ``tidak ada temuan'' bukan sertifikasi bahwa arsitektur telah aman. Tetap review batas kepercayaan, kredensial, jaringan, tool policy, sandbox, aliran data, dan proses manusia seperti yang dijelaskan pada Modul 3 \cite{openclaw2026security}.
+
+\section{Troubleshooting Berlapis}
+
+Jangan mengubah banyak konfigurasi sekaligus. Mulai dari lapisan paling bawah yang gagal, kumpulkan bukti, lalu perbaiki satu hipotesis. Urutan diagnosis berikut mencegah perubahan acak:
+
+\begin{enumerate}
+  \item \textbf{CLI:} apakah \texttt{openclaw --version} dapat berjalan pada host/runtime yang benar?
+  \item \textbf{Konfigurasi:} apakah \texttt{openclaw config validate} dan \texttt{doctor --lint} menjelaskan error schema atau state?
+  \item \textbf{Gateway:} apakah service aktif dan \texttt{gateway status --require-rpc} berhasil?
+  \item \textbf{Model:} apakah \texttt{models status --check} menemukan autentikasi serta runtime yang tersedia?
+  \item \textbf{Channel:} apakah plugin terpasang, QR linking hidup, dan \texttt{channels status --probe} sehat?
+  \item \textbf{Policy:} apakah pengirim, grup, syarat penyebutan agen, dan lingkup akun memang cocok dengan pesan uji?
+\end{enumerate}
+
+\begingroup
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}L{34mm}L{45mm}L{61mm}@{}}
+\caption{Panduan diagnosis instalasi dan WhatsApp}\label{tab:install-troubleshooting}\\
+\toprule
+\rowcolor{OCNavy}\color{white}\textbf{Gejala} & \color{white}\textbf{Kemungkinan utama} & \color{white}\textbf{Tindakan yang terarah} \\
+\midrule
+\endfirsthead
+\toprule
+\rowcolor{OCNavy}\color{white}\textbf{Gejala} & \color{white}\textbf{Kemungkinan utama} & \color{white}\textbf{Tindakan yang terarah} \\
+\midrule
+\endhead
+\texttt{openclaw} tidak ditemukan & PATH belum diperbarui atau instalasi CLI gagal & Buka terminal baru; pastikan berada pada runtime yang dipilih; periksa lokasi instalasi dan log installer \\
+\rowcolor{OCLight}
+Gateway menolak startup & Konfigurasi invalid, mode belum ditentukan, port bentrok, atau service gagal & Jalankan config validate dan doctor lint; baca error spesifik; jangan membuka firewall sebagai tebakan \\
+Status service aktif tetapi RPC gagal & WebSocket/auth/read scope atau endpoint tidak sehat & Gunakan \texttt{gateway status --require-rpc}; cocokkan URL, token, runtime, dan proses Gateway yang diperiksa \\
+\rowcolor{OCLight}
+Model tidak merespons & Kredensial, model ID, billing, rate limit, atau runtime provider bermasalah & Jalankan \texttt{models status --check}; perbarui autentikasi; verifikasi model; probe nyata hanya jika biaya disetujui \\
+Control UI tidak terbuka & Gateway mati, bind/port berbeda, atau browser mengarah ke host yang salah & Periksa status dan endpoint; pertahankan loopback pada setup lokal \\
+\rowcolor{OCLight}
+QR WhatsApp gagal & QR kedaluwarsa, host tidak dapat menjangkau WhatsApp Web, atau perintah dijalankan pada runtime lain & Buat sesi login baru pada host Gateway; periksa proxy; jangan membagikan QR melalui kanal publik \\
+WhatsApp terhubung tetapi DM tidak diproses & Pairing/allowlist atau account scope belum cocok & Periksa permintaan pairing, format E.164, dan policy akun; uji nomor sah dan asing secara terpisah \\
+\rowcolor{OCLight}
+Pesan grup tidak diproses & Grup disabled atau gagal pada salah satu dari dua lapis policy & Periksa \texttt{groups}, \texttt{groupPolicy}, \texttt{groupAllowFrom}, lalu mention gating secara berurutan \\
+Perubahan config tidak berlaku & Perubahan ditolak schema atau belum diterapkan oleh runtime yang diperiksa & Jalankan config validate; lihat log reload; pastikan file dan Gateway berasal dari home/runtime yang sama \\
+\bottomrule
+\end{longtable}
+\endgroup
+
+Jika perlu mengamati error sesaat, gunakan log secara terkontrol dan hentikan setelah bukti cukup. Sebelum membagikan log, hapus token, nomor telepon, isi pesan, path pribadi, URL bertanda tangan, dan data pelanggan.
+
+\section{Hands-on: Membangun Baseline OpenClaw}
+
+\begin{activitybox}[Skenario]
+Siapkan satu Gateway lokal dengan satu model yang disetujui dan satu akun WhatsApp. Hanya satu nomor penguji yang boleh memperoleh respons DM. Seluruh grup harus ditolak pada baseline awal. Jangan mengaktifkan tool berisiko atau menggunakan data produksi.
+\end{activitybox}
+
+\subsection{Langkah kerja}
+
+\begin{enumerate}
+  \item Pilih Windows PowerShell, WSL2, Windows Hub, macOS, atau Linux; tulis alasan serta pemilik Gateway.
+  \item Catat versi runtime dan metode instalasi, lalu pasang OpenClaw dari sumber yang disetujui.
+  \item Jalankan \texttt{openclaw --version} dan \texttt{doctor --lint}.
+  \item Selesaikan onboarding dan pastikan managed service sesuai platform.
+  \item Verifikasi Gateway dengan status biasa, \texttt{--require-rpc}, dan Control UI.
+  \item Hubungkan provider/model dan jalankan pemeriksaan status dengan opsi \texttt{--check}. Setelah status sehat, selesaikan smoke test \texttt{OPENCLAW-OK}.
+  \item Kenali lokasi workspace dan konfigurasi; jangan memasukkan secret ke workspace.
+  \item Pasang WhatsApp, terapkan baseline DM pairing dengan grup disabled, dan validasi konfigurasi.
+  \item Lakukan QR linking, setujui satu pengirim DM, lalu uji WA-01 sampai WA-05.
+  \item Jalankan audit akhir dan dokumentasikan temuan serta tindak lanjut tanpa data sensitif.
+\end{enumerate}
+
+\subsection{Artefak yang dihasilkan}
+
+\begin{itemize}[label=$\square$]
+  \item Change record berisi platform, versi, metode instalasi, owner, model ID, dan hasil pemeriksaan.
+  \item Konfigurasi yang telah disanitasi dan lolos \texttt{openclaw config validate}.
+  \item Bukti CLI, Gateway, Control UI, dan channel probe yang tidak menampilkan secret.
+  \item Catatan hasil positive path dan negative path WhatsApp.
+  \item Daftar temuan audit beserta owner tindak lanjut.
+\end{itemize}
+
+Gunakan data dummy pada seluruh bukti. Sanitasi QR aktif, API key, token, pairing code yang masih berlaku, nomor lengkap, alamat internal, dan isi percakapan sebelum artefak dibagikan atau diarsipkan.
+
+\section{Checklist Penyelesaian}
+
+\begin{itemize}[label=$\square$]
+  \item Satu host/runtime Gateway telah dipilih dan digunakan secara konsisten.
+  \item Versi Node dan OpenClaw tercatat.
+  \item Konfigurasi lolos validasi dan temuan doctor telah ditinjau.
+  \item Gateway sehat pada pemeriksaan service, koneksi, dan read RPC.
+  \item Provider serta model terhubung tanpa secret di workspace atau bukti.
+  \item Control UI menghasilkan respons smoke test yang diharapkan.
+  \item WhatsApp QR linking dan DM pairing dapat dibedakan serta diuji.
+  \item Nomor yang sah berhasil; nomor yang tidak sah tidak memperoleh akses otomatis.
+  \item Pesan grup ditolak pada baseline awal.
+  \item Security audit dijalankan dan tindak lanjut mempunyai owner.
+  \item Seluruh tangkapan layar dan log telah disanitasi.
+\end{itemize}
+
+\begin{summarybox}
+\begin{itemize}
+  \item Gateway adalah control plane dan pemilik koneksi channel; Agent Runtime menjalankan loop model dan tool.
+  \item Instalasi harus diverifikasi per lapisan: CLI, konfigurasi, Gateway, model, kemudian channel.
+  \item Workspace, Skills, dan Memory memberi konteks, tetapi bukan pengganti policy, sandbox, atau kontrol kredensial.
+  \item QR linking menghubungkan akun WhatsApp; DM pairing mengizinkan pengirim. Keduanya adalah proses berbeda.
+  \item Baseline yang siap dikembangkan mempunyai runtime tunggal yang jelas, secret terkelola, akses channel sempit, serta bukti positive dan negative path; baseline inilah yang digunakan untuk membangun agen pada Modul 5.
+\end{itemize}
+\end{summarybox}

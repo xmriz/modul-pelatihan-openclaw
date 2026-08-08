@@ -1,0 +1,108 @@
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    % Latar dan elemen identitas utama.
+    \fill[white] (current page.south west) rectangle (current page.north east);
+    \fill[OCNavy] (current page.north west) rectangle
+      ([xshift=14mm]current page.south west);
+    \fill[OCBlue] ([xshift=14mm]current page.north west) rectangle
+      ([xshift=17mm]current page.south west);
+
+    % Header.
+    \node[
+      anchor=north west,
+      text=OCNavy,
+      font=\sffamily\bfseries\fontsize{12}{14}\selectfont
+    ] at ([xshift=28mm,yshift=-19mm]current page.north west)
+      {PROGRAM PELATIHAN ENTERPRISE AI};
+    \node[
+      anchor=north east,
+      text=OCMuted,
+      font=\sffamily\bfseries\fontsize{9}{11}\selectfont
+    ] at ([xshift=-20mm,yshift=-20mm]current page.north east)
+      {MATERI PEMBELAJARAN};
+    \draw[OCLine,line width=.8pt]
+      ([xshift=28mm,yshift=-35mm]current page.north west) --
+      ([xshift=-20mm,yshift=-35mm]current page.north east);
+
+    % Judul utama.
+    \node[
+      anchor=north west,
+      text=OCNavy,
+      font=\sffamily\bfseries\fontsize{28}{32}\selectfont
+    ] at ([xshift=28mm,yshift=-57mm]current page.north west)
+      {MODUL PELATIHAN};
+    \node[
+      anchor=north west,
+      text=OCBlue,
+      font=\sffamily\bfseries\fontsize{44}{48}\selectfont
+    ] at ([xshift=28mm,yshift=-80mm]current page.north west)
+      {OPENCLAW};
+    \node[
+      anchor=north west,
+      text=OCInk,
+      font=\fontsize{16}{20}\selectfont
+    ] at ([xshift=28mm,yshift=-112mm]current page.north west)
+      {Pengembangan Agentic AI untuk Enterprise};
+    \fill[OCTeal]
+      ([xshift=28mm,yshift=-126mm]current page.north west) rectangle
+      ([xshift=52mm,yshift=-124.5mm]current page.north west);
+
+    % Deskripsi singkat menggantikan daftar isi agar cover tetap ringkas.
+    \node[
+      anchor=north west,
+      text width=145mm,
+      text=OCMuted,
+      font=\sffamily\fontsize{11.5}{16}\selectfont
+    ] at ([xshift=28mm,yshift=-139mm]current page.north west)
+      {Panduan konseptual dan implementatif untuk merancang, membangun,\\
+       mengintegrasikan, serta mengelola solusi Agentic AI berbasis OpenClaw.};
+
+    \draw[OCLine,line width=.8pt]
+      ([xshift=28mm,yshift=-185mm]current page.north west) --
+      ([xshift=-20mm,yshift=-185mm]current page.north east);
+
+    % Logo dibuat seimbang dan diberi identitas yang jelas.
+    \node[anchor=center]
+      at ([xshift=80mm,yshift=-218mm]current page.north west)
+      {\includegraphics[width=27mm,height=27mm,keepaspectratio]{images.jpeg}};
+    \node[
+      anchor=north,
+      text=OCNavy,
+      font=\sffamily\bfseries\fontsize{9}{11}\selectfont
+    ] at ([xshift=80mm,yshift=-236mm]current page.north west)
+      {OPENCLAW};
+
+    \draw[OCLine,line width=.8pt]
+      ([xshift=108mm,yshift=-201mm]current page.north west) --
+      ([xshift=108mm,yshift=-245mm]current page.north west);
+
+    \node[anchor=center]
+      at ([xshift=136mm,yshift=-218mm]current page.north west)
+      {\includegraphics[width=29mm,height=29mm,keepaspectratio]{Logo_Institut_Teknologi_Bandung.png}};
+    \node[
+      anchor=north,
+      text=OCNavy,
+      align=center,
+      font=\sffamily\bfseries\fontsize{9}{11}\selectfont
+    ] at ([xshift=136mm,yshift=-236mm]current page.north west)
+      {INSTITUT TEKNOLOGI BANDUNG};
+
+    % Footer.
+    \fill[OCNavy] ([xshift=17mm,yshift=17mm]current page.south west) rectangle
+      (current page.south east);
+    \node[
+      anchor=west,
+      text=white,
+      font=\sffamily\bfseries\fontsize{10}{12}\selectfont
+    ] at ([xshift=28mm,yshift=8.5mm]current page.south west)
+      {MATERI PEMBELAJARAN};
+    \node[
+      anchor=east,
+      text=white,
+      font=\sffamily\bfseries\fontsize{10}{12}\selectfont
+    ] at ([xshift=-20mm,yshift=8.5mm]current page.south east)
+      {VERSI 1.0};
+  \end{tikzpicture}
+  \null
+\end{titlepage}

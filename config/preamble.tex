@@ -1,0 +1,233 @@
+% Encoding, language, and typography
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[indonesian]{babel}
+\usepackage{newtxtext,newtxmath}
+\usepackage[scaled=0.94]{sourcesanspro}
+\usepackage{microtype}
+
+% Page geometry and layout
+\usepackage[
+  top=24mm,
+  bottom=25mm,
+  inner=27mm,
+  outer=23mm,
+  headheight=22pt,
+  headsep=8mm
+]{geometry}
+\usepackage{setspace}
+\usepackage{needspace}
+\setstretch{1.13}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.58em}
+\raggedbottom
+
+% Color system
+\usepackage[table]{xcolor}
+\definecolor{OCNavy}{HTML}{17365D}
+\definecolor{OCBlue}{HTML}{2F67B1}
+\definecolor{OCSky}{HTML}{EAF2FC}
+\definecolor{OCTeal}{HTML}{168A8A}
+\definecolor{OCGreen}{HTML}{3A7D44}
+\definecolor{OCGold}{HTML}{D49B2A}
+\definecolor{OCRed}{HTML}{C83B43}
+\definecolor{OCInk}{HTML}{243447}
+\definecolor{OCMuted}{HTML}{65758B}
+\definecolor{OCLight}{HTML}{F5F7FA}
+\definecolor{OCLine}{HTML}{D7DFE8}
+
+% Graphics and diagrams
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit}
+\graphicspath{{resources/}}
+
+% Tables and lists
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{multicol}
+\usepackage{makecell}
+\usepackage{listings}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlist[itemize]{leftmargin=1.55em,itemsep=0.25em,topsep=0.25em}
+\setlist[enumerate]{leftmargin=1.75em,itemsep=0.35em,topsep=0.25em}
+
+% Source-code and command examples
+\renewcommand{\lstlistingname}{Kode}
+\renewcommand{\lstlistlistingname}{Daftar Kode}
+\lstdefinestyle{openclaw}{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{OCBlue}\bfseries,
+  commentstyle=\color{OCGreen!75!black},
+  stringstyle=\color{OCRed!80!black},
+  numbers=none,
+  frame=single,
+  framesep=5pt,
+  rulecolor=\color{OCLine},
+  backgroundcolor=\color{OCLight},
+  breaklines=true,
+  breakatwhitespace=false,
+  breakindent=0pt,
+  showstringspaces=false,
+  keepspaces=true,
+  upquote=true,
+  columns=fullflexible,
+  tabsize=2,
+  xleftmargin=0pt,
+  framexleftmargin=0pt,
+  captionpos=t,
+  aboveskip=0.8em,
+  belowskip=0.8em
+}
+\lstset{style=openclaw}
+
+% Boxes
+\usepackage[most]{tcolorbox}
+\tcbset{
+  enhanced,
+  boxrule=0.6pt,
+  arc=2mm,
+  left=3.5mm,
+  right=3.5mm,
+  top=2.5mm,
+  bottom=2.5mm,
+  before skip=0.8em,
+  after skip=0.8em,
+  fonttitle=\sffamily\bfseries
+}
+\newtcolorbox{learningbox}[1][Tujuan Pembelajaran]{
+  title={#1}, colback=OCSky, colframe=OCBlue, coltitle=white,
+  attach boxed title to top left={xshift=3mm,yshift=-2mm},
+  boxed title style={colback=OCBlue,arc=1.5mm}
+}
+\newtcolorbox{keybox}[1][Konsep Kunci]{
+  title={#1}, colback=OCLight, colframe=OCNavy, coltitle=white,
+  borderline west={2.4mm}{0pt}{OCNavy},
+  attach boxed title to top left={xshift=3mm,yshift=-2mm},
+  boxed title style={colback=OCNavy,arc=1.5mm}
+}
+\newtcolorbox{activitybox}[1][Aktivitas]{
+  title={#1}, colback=white, colframe=OCTeal, coltitle=white,
+  attach boxed title to top left={xshift=3mm,yshift=-2mm},
+  boxed title style={colback=OCTeal,arc=1.5mm}
+}
+\newtcolorbox{warningbox}[1][Perhatian]{
+  title={#1}, colback=yellow!6, colframe=OCGold, coltitle=OCInk,
+  borderline west={2.4mm}{0pt}{OCGold},
+  attach boxed title to top left={xshift=3mm,yshift=-2mm},
+  boxed title style={colback=OCGold!70,arc=1.5mm}
+}
+\newtcolorbox{summarybox}[1][Ringkasan]{
+  title={#1}, colback=green!4, colframe=OCGreen, coltitle=white,
+  attach boxed title to top left={xshift=3mm,yshift=-2mm},
+  boxed title style={colback=OCGreen,arc=1.5mm}
+}
+
+% Section and chapter styles
+\usepackage{titlesec}
+\renewcommand{\chaptername}{MODUL}
+\addto\captionsindonesian{\renewcommand{\chaptername}{MODUL}}
+\titleformat{\chapter}[display]
+  {\sffamily\bfseries\color{OCNavy}}
+  {\filleft\fontsize{14}{16}\selectfont\color{OCBlue}\chaptername\ \thechapter}
+  {0.4ex}
+  {\titlerule[1.1pt]\vspace{1.2ex}\fontsize{27}{31}\selectfont}
+\titlespacing*{\chapter}{0pt}{-10pt}{26pt}
+
+\titleformat{\section}
+  {\Large\sffamily\bfseries\color{OCNavy}}
+  {\colorbox{OCBlue}{\textcolor{white}{\strut\thesection}}}
+  {0.7em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus .4ex}{0.8ex}
+
+\titleformat{\subsection}
+  {\large\sffamily\bfseries\color{OCBlue}}
+  {\thesubsection}{0.65em}{}
+\titlespacing*{\subsection}{0pt}{1.8ex plus .3ex}{0.5ex}
+
+\titleformat{\subsubsection}
+  {\normalsize\sffamily\bfseries\color{OCInk}}
+  {\thesubsubsection}{0.55em}{}
+
+% Headers and footers
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE]{\small\sffamily\color{OCMuted}\leftmark}
+\fancyhead[RO]{\small\sffamily\color{OCMuted}\rightmark}
+\fancyfoot[C]{\sffamily\color{OCMuted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{OCLine}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\chaptermark}[1]{\markboth{Modul \thechapter\enspace---\enspace #1}{}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection\enspace #1}}
+
+% Captions
+\usepackage{caption}
+\captionsetup{
+  font=small,
+  labelfont={bf,sf,color=OCNavy},
+  textfont={color=OCInk},
+  justification=centering,
+  skip=6pt
+}
+
+% Table of contents
+\usepackage{tocloft}
+\renewcommand{\contentsname}{Daftar Isi}
+\renewcommand{\cfttoctitlefont}{\hfill\Huge\sffamily\bfseries\color{OCNavy}}
+\renewcommand{\cftaftertoctitle}{\hfill}
+\renewcommand{\cftchapfont}{\sffamily\bfseries\color{OCNavy}}
+\renewcommand{\cftchappagefont}{\sffamily\bfseries\color{OCNavy}}
+\renewcommand{\cftsecfont}{\color{OCInk}}
+\renewcommand{\cftchappresnum}{MODUL~}
+\renewcommand{\cftchapaftersnum}{\enspace}
+\setlength{\cftchapnumwidth}{5.8em}
+\setcounter{tocdepth}{2}
+
+% Bibliography and hyperlinks
+\usepackage[autostyle=false,style=english]{csquotes}
+\usepackage[
+  backend=biber,
+  style=numeric,
+  sorting=none,
+  language=english,
+  autolang=none,
+  urldate=long,
+  giveninits=true,
+  maxbibnames=20,
+  doi=true,
+  url=true,
+  isbn=false
+]{biblatex}
+\addbibresource{references.bib}
+\DeclareLanguageMapping{indonesian}{english}
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=OCBlue,
+  citecolor=OCTeal,
+  urlcolor=OCBlue,
+  pdftitle={Modul Pelatihan OpenClaw untuk Enterprise},
+  pdfauthor={Materi Pembelajaran},
+  pdfsubject={Pengembangan Agentic AI untuk Enterprise},
+  pdfkeywords={OpenClaw, Agentic AI, Enterprise AI, Enterprise Agentic AI}
+}
+\urlstyle{same}
+
+% Utility commands
+\newcommand{\eng}[1]{\emph{#1}}
+\newcommand{\term}[2]{\textbf{#1} (\eng{#2})}
+\newcommand{\pill}[1]{%
+  \tikz[baseline=(X.base)]\node[
+    fill=OCSky,draw=OCBlue!45,rounded corners=3pt,
+    inner xsep=5pt,inner ysep=2pt,font=\footnotesize\sffamily
+  ] (X) {#1};%
+}
+\newcommand{\sourcecaption}[1]{\par\vspace{0.15em}{\centering\footnotesize\color{OCMuted}Sumber: #1\par}}
+
+\AtBeginDocument{\color{OCInk}}
